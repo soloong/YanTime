@@ -38,6 +38,7 @@ public class DateTimeResultFilter {
         String dateTime = scheduleTask.getDateTime();
         String dateformat = scheduleTask.getDateTimeFormat();
         int repeatType = scheduleTask.getRepeatType();
+        if (dateTime == null || dateformat == null) return null;
 
         if (scheduleTask.getAnnualDateRule() != null) {
             try {
