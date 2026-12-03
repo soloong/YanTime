@@ -94,6 +94,7 @@ public class WeeklyTextParser extends AbstractTextParser {
             dateNode.text = "";
             dateNode.index = 0;
             dateNode.resultText = DateTimeHelper.getToday();
+            dateNode.origin = DateTimeNode.Origin.INFERRED_DATE;
             dateNode.locatorText = "";
             dateNode.type = DateTimeNode.TYPE_DATE;
 
@@ -106,6 +107,7 @@ public class WeeklyTextParser extends AbstractTextParser {
             dateTimeNode.text = "";
             dateTimeNode.index = 0;
             dateTimeNode.resultText = currentTime;
+            dateTimeNode.origin = DateTimeNode.Origin.CURRENT_TIME;
             dateTimeNode.locatorText = "";
             dateTimeNode.type = DateTimeNode.TYPE_TIME;
             timeNodes.add(dateTimeNode);

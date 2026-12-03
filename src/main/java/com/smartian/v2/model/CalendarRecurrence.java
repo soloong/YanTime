@@ -1,6 +1,8 @@
 package com.smartian.v2.model;
 
 import com.smartian.v2.TextPattern;
+import com.smartian.v2.utils.AlarmParseException;
+import com.smartian.v2.AlarmParseResult.ErrorCode;
 import com.smartian.v2.utils.ParserTime;
 import java.io.Serializable;
 import java.text.ParsePosition;
@@ -26,14 +28,14 @@ public class CalendarRecurrence implements Serializable {
         CalendarRecurrence rule = new CalendarRecurrence();
         rule.repeatType = task.getRepeatType();
         rule.interval = task.getFraquent();
-        if (rule.interval < 1 || rule.interval > 10000) throw new IllegalArgumentException("Invalid repeat interval");
+        if (rule.interval < 1 || rule.interval > 10000) throw new AlarmParseException(ErrorCode.INVALID_REPEAT);
         String value = task.getDateTime();
-        if (value == null) throw new IllegalArgumentException("Missing alarm time");
+        if (value == null) throw new AlarmParseException(ErrorCode.INVALID_TIME);
         Matcher time = Pattern.compile("(?:^| )(\\d{1,2}):(\\d{1,2})$").matcher(value);
-        if (!time.find()) throw new IllegalArgumentException("Invalid alarm time");
+        if (!time.find()) throw new AlarmParseException(ErrorCode.INVALID_TIME);
         rule.hour = Integer.parseInt(time.group(1));
         rule.minute = Integer.parseInt(time.group(2));
-        if (rule.hour > 23 || rule.minute > 59) throw new IllegalArgumentException("Invalid alarm time");
+        if (rule.hour > 23 || rule.minute > 59) throw new AlarmParseException(ErrorCode.INVALID_TIME);
         Calendar anchor = (Calendar) reference.clone();
         switch (rule.repeatType) {
             case TextPattern.REPEAT_EVERY_DAY:
@@ -42,7 +44,7 @@ public class CalendarRecurrence implements Serializable {
             case TextPattern.REPEAT_WEELY:
                 ParsePosition position = new ParsePosition(0);
                 Date parsed = ParserTime.format("E HH:mm").parse(value, position);
-                if (parsed == null || position.getIndex() != value.length()) throw new IllegalArgumentException("Invalid weekday");
+                if (parsed == null || position.getIndex() != value.length()) throw new AlarmParseException(ErrorCode.INVALID_DATE);
                 Calendar weekday = (Calendar) reference.clone();
                 weekday.setTime(parsed);
                 int delta = (weekday.get(Calendar.DAY_OF_WEEK) - anchor.get(Calendar.DAY_OF_WEEK) + 7) % 7;
@@ -50,14 +52,14 @@ public class CalendarRecurrence implements Serializable {
                 break;
             case TextPattern.REPEAT_MONTHLY:
                 String[] monthly = value.split(" ");
-                if (monthly.length != 2) throw new IllegalArgumentException("Invalid monthly date");
+                if (monthly.length != 2) throw new AlarmParseException(ErrorCode.INVALID_DATE);
                 rule.day = Integer.parseInt(monthly[0]);
-                if (rule.day < 1 || rule.day > 31) throw new IllegalArgumentException("Invalid monthly day");
+                if (rule.day < 1 || rule.day > 31) throw new AlarmParseException(ErrorCode.INVALID_DATE);
                 anchor.set(Calendar.DAY_OF_MONTH, 1);
                 break;
             case TextPattern.REPEAT_YEARLY:
                 Matcher yearly = Pattern.compile("^(\\d{1,2})-(\\d{1,2}) ").matcher(value);
-                if (!yearly.find()) throw new IllegalArgumentException("Invalid yearly date");
+                if (!yearly.find()) throw new AlarmParseException(ErrorCode.INVALID_DATE);
                 rule.month = Integer.parseInt(yearly.group(1));
                 rule.day = Integer.parseInt(yearly.group(2));
                 Calendar valid = (Calendar) reference.clone();
@@ -67,7 +69,7 @@ public class CalendarRecurrence implements Serializable {
                 anchor.set(Calendar.DAY_OF_MONTH, 1);
                 anchor.set(Calendar.MONTH, Calendar.JANUARY);
                 break;
-            default: throw new IllegalArgumentException("Unsupported repeat type");
+            default: throw new AlarmParseException(ErrorCode.INVALID_REPEAT);
         }
         rule.anchorYear = anchor.get(Calendar.YEAR);
         rule.anchorMonth = anchor.get(Calendar.MONTH);
@@ -76,7 +78,7 @@ public class CalendarRecurrence implements Serializable {
     }
 
     public Calendar next(Calendar reference) {
-        if (interval < 1 || interval > 10000) throw new IllegalArgumentException("Invalid repeat interval");
+        if (interval < 1 || interval > 10000) throw new AlarmParseException(ErrorCode.INVALID_REPEAT);
         Calendar lower = (Calendar) reference.clone();
         lower.set(Calendar.SECOND, 0); lower.set(Calendar.MILLISECOND, 0);
         Calendar period = (Calendar) reference.clone();
@@ -113,10 +115,10 @@ public class CalendarRecurrence implements Serializable {
                 case TextPattern.REPEAT_WEELY: period.add(Calendar.DAY_OF_MONTH, interval * 7); break;
                 case TextPattern.REPEAT_MONTHLY: period.add(Calendar.MONTH, interval); break;
                 case TextPattern.REPEAT_YEARLY: period.add(Calendar.YEAR, interval); break;
-                default: throw new IllegalArgumentException("Unsupported repeat type");
+                default: throw new AlarmParseException(ErrorCode.INVALID_REPEAT);
             }
         }
-        throw new IllegalArgumentException("No valid future recurrence");
+        throw new AlarmParseException(ErrorCode.NO_FUTURE_OCCURRENCE);
     }
 
     private static boolean isWeekday(Calendar date) {

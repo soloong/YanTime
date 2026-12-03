@@ -12,8 +12,9 @@ public final class SolarTermCalendar {
             "寒露", "霜降", "立冬", "小雪", "大雪", "冬至"};
 
     public static int dayOfMonth(int year, int term) {
-        if (year < MIN_YEAR || year > MAX_YEAR || term < 0 || term >= 24)
-            throw new IllegalArgumentException("Solar term outside supported years (1901-2100)");
+        if (term < 0 || term >= 24) throw new AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE);
+        if (year < MIN_YEAR || year > MAX_YEAR)
+            throw new AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.CALENDAR_OUT_OF_RANGE);
         return Integer.parseInt(SolarTermData.DAYS[year - MIN_YEAR].substring(term * 2, term * 2 + 2));
     }
 }

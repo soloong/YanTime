@@ -1,6 +1,8 @@
 package com.smartian.v2.model;
 
 import com.smartian.v2.utils.LunarCalendarUtils;
+import com.smartian.v2.utils.AlarmParseException;
+import com.smartian.v2.AlarmParseResult.ErrorCode;
 import com.smartian.v2.utils.ParserTime;
 import com.smartian.v2.utils.SolarTermCalendar;
 import java.io.Serializable;
@@ -28,6 +30,7 @@ public class AnnualDateRule implements Serializable {
                 date.set(year, term / 2, SolarTermCalendar.dayOfMonth(year, term));
                 break;
             case LUNAR:
+                if (year < 1901 || year > 2100) throw new AlarmParseException(ErrorCode.CALENDAR_OUT_OF_RANGE);
                 LunarCalendarUtils.Solar solar = LunarCalendarUtils.lunarToSolar(year, month, day, false);
                 date.set(solar.solarYear, solar.solarMonth - 1, solar.solarDay);
                 break;
@@ -46,12 +49,13 @@ public class AnnualDateRule implements Serializable {
 
     public Calendar next(Calendar reference, String time, int intervalYears, boolean repeating) {
         if (repeating && (intervalYears < 1 || intervalYears > 10000))
-            throw new IllegalArgumentException("Invalid repeat interval");
+            throw new AlarmParseException(ErrorCode.INVALID_REPEAT);
+        if (time == null || !time.matches("[0-9]{1,2}:[0-9]{1,2}")) throw new AlarmParseException(ErrorCode.INVALID_TIME);
         String[] parts = time.split(":");
-        if (parts.length != 2) throw new IllegalArgumentException("Invalid alarm time: " + time);
+        if (parts.length != 2) throw new AlarmParseException(ErrorCode.INVALID_TIME);
         int hour = Integer.parseInt(parts[0]), minute = Integer.parseInt(parts[1]);
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
-            throw new IllegalArgumentException("Invalid alarm time: " + time);
+            throw new AlarmParseException(ErrorCode.INVALID_TIME);
         Calendar lowerBound = (Calendar) reference.clone();
         lowerBound.set(Calendar.SECOND, 0);
         lowerBound.set(Calendar.MILLISECOND, 0);
@@ -61,11 +65,13 @@ public class AnnualDateRule implements Serializable {
         if (repeating && anchorYear > 0) start = Math.max(start, anchorYear);
         boolean tableBased = kind == SOLAR_TERM || kind == LUNAR;
         int end = fixedYear > 0 ? fixedYear : tableBased ? 2100 : reference.get(Calendar.YEAR) + 800;
+        boolean validDate = false;
         for (int year = Math.max(tableBased ? 1901 : 1, start); year <= end; year++) {
             if (repeating && anchorYear > 0 && (year - anchorYear) % Math.max(1, intervalYears) != 0) continue;
             Calendar date;
             try { date = dateInYear(year); }
             catch (IllegalArgumentException unsupported) { continue; }
+            validDate = true;
             date.set(Calendar.HOUR_OF_DAY, hour);
             date.set(Calendar.MINUTE, minute);
             if (!date.before(lowerBound)) {
@@ -73,6 +79,7 @@ public class AnnualDateRule implements Serializable {
                 return date;
             }
         }
-        throw new IllegalArgumentException("Alarm is past or outside supported calendar years");
+        throw new AlarmParseException(fixedYear > 0 && validDate ? ErrorCode.PAST_TIME
+                : tableBased ? ErrorCode.CALENDAR_OUT_OF_RANGE : ErrorCode.NO_FUTURE_OCCURRENCE);
     }
 }

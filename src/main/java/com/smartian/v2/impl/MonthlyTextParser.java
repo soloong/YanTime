@@ -99,6 +99,7 @@ public class MonthlyTextParser extends AbstractTextParser {
 
             DateTimeNode timeNode = new DateTimeNode();
             timeNode.text = "";
+            timeNode.origin = DateTimeNode.Origin.INFERRED_DATE;
             timeNode.index = 0;
             timeNode.resultText = String.format("%s",day);
             timeNode.locatorText = "";
@@ -111,6 +112,7 @@ public class MonthlyTextParser extends AbstractTextParser {
             dateTimeNode.text = "";
             dateTimeNode.index = 0;
             dateTimeNode.resultText = currentTime;
+            dateTimeNode.origin = DateTimeNode.Origin.CURRENT_TIME;
             dateTimeNode.locatorText = "";
             dateTimeNode.type = DateTimeNode.TYPE_TIME;
             timeNodes.add(dateTimeNode);
@@ -132,7 +134,7 @@ public class MonthlyTextParser extends AbstractTextParser {
         Matcher matcher = Pattern.compile(pattern).matcher(getSourceText());
         if (matcher.find()) {
             int day = Integer.parseInt(DateTimeHelper.replaceChineseNumberToArbirc(matcher.group(1)));
-            if (day < 1 || day > 31) throw new IllegalArgumentException("Invalid monthly day");
+            if (day < 1 || day > 31) throw new com.smartian.v2.utils.AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE);
             DateTimeNode node = new DateTimeNode();
             node.text = matcher.group(1) + (matcher.group(2) == null ? "" : matcher.group(2));
             node.index = matcher.start(1);

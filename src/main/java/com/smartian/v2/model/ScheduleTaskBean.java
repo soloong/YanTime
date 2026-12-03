@@ -15,6 +15,25 @@ public class ScheduleTaskBean implements Serializable{
     private String dateTimeFormat;
     private List<DateTimeNode> dateTimeNodes;
     private String repeatText;
+    private java.util.List<com.smartian.v2.AlarmParseResult.Assumption> assumptionCodes;
+    public java.util.List<com.smartian.v2.AlarmParseResult.Assumption> getAssumptionCodes() {
+        return assumptionCodes == null ? java.util.Collections.<com.smartian.v2.AlarmParseResult.Assumption>emptyList()
+                : java.util.Collections.unmodifiableList(assumptionCodes);
+    }
+    public void addAssumption(com.smartian.v2.AlarmParseResult.Assumption code) {
+        if (assumptionCodes == null) assumptionCodes = new java.util.ArrayList<>();
+        if (!assumptionCodes.contains(code)) assumptionCodes.add(code);
+    }
+    private ReminderRelation reminderRelation;
+    private String eventDateTime;
+    private String subjectText;
+    public ReminderRelation getReminderRelation() { return reminderRelation; }
+    public void setReminderRelation(ReminderRelation value) { reminderRelation = value; }
+    /** Event time at initial resolution; recurring events are recalculated from reminderRelation. */
+    public String getEventDateTime() { return eventDateTime; }
+    public void setEventDateTime(String value) { eventDateTime = value; }
+    public String getSubjectText() { return subjectText; }
+    public void setSubjectText(String value) { subjectText = value; }
     private CalendarRecurrence calendarRecurrence;
     public CalendarRecurrence getCalendarRecurrence() { return calendarRecurrence; }
     public void setCalendarRecurrence(CalendarRecurrence rule) { calendarRecurrence = rule; }

@@ -1,0 +1,19 @@
+Local JVM benchmark, 2026-12-03
+Command: bash scripts/benchmark-jvm.sh
+Protocol: 4 warmup rounds, 9 measured rounds, 80 iterations of each six-case corpus per round.
+Heap: 256 MB initial and maximum. No Android device measurements.
+
+Before this round:
+java=11.0.28 os=Mac OS X
+number-conversion median_ns_per_case=176164 slowest_round_ns_per_case=198968
+alarm-parse median_ns_per_case=68514 slowest_round_ns_per_case=75421
+checksum=116480
+
+After this round:
+java=11.0.28 os=Mac OS X
+number-conversion median_ns_per_case=266 slowest_round_ns_per_case=665
+alarm-parse median_ns_per_case=63359 slowest_round_ns_per_case=85971
+checksum=118560
+
+Checksums differ because large-number zero placeholders now produce corrected conversion results.
+These small local measurements vary with JIT, garbage collection, and system load.

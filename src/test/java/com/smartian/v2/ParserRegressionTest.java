@@ -124,6 +124,9 @@ public final class ParserRegressionTest {
         for (int i = 0; i < futures.size(); i++) equal(i % 2 == 0 ? "2027-04-05 09:00" : "2028-04-04 09:00", futures.get(i).get());
         executor.shutdown();
         CalendarRegressionTest.run();
+        SentenceRegressionTest.run();
+        DiagnosticsRegressionTest.run();
+        NumberRegressionTest.run();
         System.out.println("Passed " + checks + " checks");
     }
 }

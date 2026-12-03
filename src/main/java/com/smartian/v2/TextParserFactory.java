@@ -18,7 +18,11 @@ import java.util.regex.Pattern;
 public abstract class TextParserFactory {
 
     public static AbstractTextParser createParser(String sourceText){
+        if (SentenceTextParser.needsComposition(sourceText)) return new SentenceTextParser(sourceText);
+        return createBasicParser(sourceText);
+    }
 
+    static AbstractTextParser createBasicParser(String sourceText) {
         RepeatInfo repeatInfo = TextParserFactory.getRepeatInfo(sourceText);
         AbstractTextParser textParser = null;
         switch (repeatInfo.repeatType){

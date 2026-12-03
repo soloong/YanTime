@@ -8,14 +8,11 @@ import com.smartian.v2.model.DateTimeNode;
 import com.smartian.v2.model.ScheduleTaskBean;
 import com.smartian.v2.utils.DateTimeHelper;
 
-import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,7 +22,47 @@ import java.util.regex.Pattern;
 
 public abstract class AbstractTextParser {
 
+    private static final String QUANTITY_NUMBER = "[零〇一二两俩仨三四五六七八九十百千万0-9]+";
+    private static final Pattern ABSOLUTE_CLOCK = Pattern.compile("(" + QUANTITY_NUMBER + ")点(?:过)?(" + QUANTITY_NUMBER + ")?(分|刻)?");
+    private static final Pattern UNSUPPORTED_QUANTITY = Pattern.compile("(?:(?:负|-)(?:" + QUANTITY_NUMBER
+            + ")|" + QUANTITY_NUMBER + "[点.]" + QUANTITY_NUMBER + ")个?(?:小时|分钟|秒|天|日|周|星期|礼拜|个月|月|刻)[之以]?后");
+    private static final class OffsetRule {
+        final String unit;
+        final long seconds;
+        final Pattern pattern;
+        OffsetRule(String unit, long seconds) {
+            this.unit = unit; this.seconds = seconds;
+            pattern = Pattern.compile(String.format(TextPattern.WORD_NEXT_PATTERN, Pattern.quote(unit)));
+        }
+    }
+    private static final OffsetRule[] DATE_OFFSETS = {
+            new OffsetRule("天", 86400), new OffsetRule("日", 86400), new OffsetRule("号", 86400),
+            new OffsetRule("周", 604800), new OffsetRule("星期", 604800), new OffsetRule("礼拜", 604800),
+            new OffsetRule("个月", 0), new OffsetRule("月", 0)
+    };
+    private static final OffsetRule[] TIME_OFFSETS = {
+            new OffsetRule("分钟", 60), new OffsetRule("秒", 1),
+            new OffsetRule("小时", 3600), new OffsetRule("刻", 900)
+    };
+
     private String sourceText;
+    private String validatedQuantitySource;
+
+    private void validateQuantity(String source) {
+        if (source.equals(validatedQuantitySource)) return;
+        Matcher unsupported = UNSUPPORTED_QUANTITY.matcher(source);
+        if (unsupported.find()) throw new com.smartian.v2.utils.AlarmParseException(AlarmParseResult.ErrorCode.INVALID_NUMBER,
+                unsupported.start(), unsupported.end());
+        Matcher clock = ABSOLUTE_CLOCK.matcher(source);
+        while (clock.find()) {
+            int hour = quantity(DateTimeHelper.replaceChineseNumberToArbirc(clock.group(1)));
+            int minute = clock.group(2) == null ? 0 : quantity(DateTimeHelper.replaceChineseNumberToArbirc(clock.group(2)));
+            boolean quarter = "刻".equals(clock.group(3));
+            if (hour > 24 || (hour == 24 && minute != 0) || (quarter ? minute < 1 || minute > 3 : minute > 59))
+                throw new com.smartian.v2.utils.AlarmParseException(AlarmParseResult.ErrorCode.INVALID_TIME, clock.start(), clock.end());
+        }
+        validatedQuantitySource = source;
+    }
     private String repeatText;
     private int repeatTextIndex;
 
@@ -58,6 +95,7 @@ public abstract class AbstractTextParser {
     protected List<DateTimeNode> parseDate(String sourceText) {
 
         final List<DateTimeNode> dateTimeNodes = new ArrayList<>();
+        validateQuantity(sourceText);
 
         dateTimeNodes.addAll(com.smartian.v2.utils.CalendarDateParser.parse(sourceText));
         Matcher matcher;
@@ -97,60 +135,24 @@ public abstract class AbstractTextParser {
 
             dateTimeNodes.add(dateTimeNode);
         }
-        Map<String, Long> UNIT_MAP = new HashMap<>();
-
-        UNIT_MAP.put(TextPattern.WORD_DAY_ALIAS_2, 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_DAY, 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_DAY_ALIAS, 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_WEEK, 7 * 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_WEEK_ALIAS_1, 7 * 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_WEEK_ALIAS_2, 7 * 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_MONTH_UNIT, 30 * 60 * 60 * 24l);
-        UNIT_MAP.put(TextPattern.WORD_MONTH, 30 * 60 * 60 * 24l);
-
-        for (Map.Entry<String, Long> entry : UNIT_MAP.entrySet()) {
-
-            String unitName = entry.getKey();
-            long unitValue = entry.getValue();  //两天后
-            matcher = Pattern.compile(String.format(TextPattern.WORD_NEXT_PATTERN, unitName)).matcher(sourceText);
+        for (OffsetRule rule : DATE_OFFSETS) {
+            String unitName = rule.unit;
+            long unitValue = rule.seconds;
+            matcher = rule.pattern.matcher(sourceText);
             while (matcher.find()) {
-                String numStr = matcher.group();
-                for (int i = 0; i < TextPattern.CHINESE_WORD_NUMBER.length; i++) {
-                    numStr = numStr.replaceAll(TextPattern.CHINESE_WORD_NUMBER[i], String.valueOf(i));
-                }
-
-                for (int i = 0; i < TextPattern.LOCAL_CHINESE_NUMBER_WORD.length; i++) {
-                    numStr = numStr.replaceAll(TextPattern.LOCAL_CHINESE_NUMBER_WORD[i], String.valueOf(i + 1));
-                }
-
-                if (numStr.startsWith(TextPattern.TOMORROW)) {
-                    numStr = TextPattern.WORD_TWO_DAY + numStr.substring(2);
-                }
-
-                Matcher twoPattern = Pattern.compile("两(天|日|月|周|年){1}").matcher(numStr);
-                while (twoPattern.find()) {
-                    String group = twoPattern.group();
-                    String newGroup = group.replace(TextPattern.WORD_LOCAL_LIANG, "2");
-                    numStr = numStr.replaceAll(group, newGroup);
-                }
-
-                numStr = numStr.replaceAll(TextPattern.NEXT_MONTH_WORD, TextPattern.WORD_TWO_YEAR);
-                numStr = numStr.replaceAll(TextPattern.NEXT_WEEK_WORD, "2星期");
-                numStr = numStr.replaceAll(TextPattern.NEXT_YEAR_WORD, "2年");
-                numStr = numStr.replaceAll(TextPattern.WORD_THIS_MONTH, "1月");
-                numStr = numStr.replaceAll(TextPattern.WORD_THIS_YEAR, "1年");
-
-                numStr = DateTimeHelper.replaceChineseNumberToArbirc(numStr);
+                String numStr = DateTimeHelper.replaceChineseNumberToArbirc(matcher.group());
 
                 String number = DateTimeHelper.readFirstNumber(numStr);
                 if (!TextSupport.isDigitsOnly(number)) continue;
 
-                long timeVal = Integer.parseInt(number);
+                long timeVal = quantity(number);
                 Calendar relative = ParserTime.now();
                 if (TextPattern.WORD_MONTH.equals(unitName) || TextPattern.WORD_MONTH_UNIT.equals(unitName)) {
                     relative.add(Calendar.MONTH, (int) timeVal);
                 } else {
-                    relative.add(Calendar.DAY_OF_MONTH, (int) (timeVal * (unitValue / 86400)));
+                    long days = timeVal * (unitValue / 86400);
+                    if (days > Integer.MAX_VALUE) throw new com.smartian.v2.utils.AlarmParseException(AlarmParseResult.ErrorCode.INVALID_NUMBER);
+                    relative.add(Calendar.DAY_OF_MONTH, (int) days);
                 }
                 long weektime = relative.getTimeInMillis();
 
@@ -261,6 +263,7 @@ public abstract class AbstractTextParser {
 
         DateTimeNode dateTimeNode = new DateTimeNode();
         dateTimeNode.text = lastLocator.text;
+        dateTimeNode.origin = DateTimeNode.Origin.PERIOD_DEFAULT;
         dateTimeNode.index = lastLocator.index;
         dateTimeNode.resultText = textTime;
         dateTimeNode.locatorText = lastLocator.text;
@@ -377,7 +380,7 @@ public abstract class AbstractTextParser {
     }
 
     public List<DateTimeNode> parseTime(String sourceText) {
-
+        validateQuantity(sourceText);
         final List<DateTimeNode> dateTimeNodes = new ArrayList<>();
         Matcher matcher = TextPattern.REG_EXP_TIME_1.matcher(sourceText);
 
@@ -413,22 +416,6 @@ public abstract class AbstractTextParser {
 
         }
 
-        matcher = TextPattern.REG_EXP_TIME_2.matcher(sourceText);
-        while (matcher.find()) {
-            String group = matcher.group();
-            String resultText = DateTimeHelper.timeNumberToNumber(group);
-            if (TextSupport.isEmpty(resultText)) continue;
-
-            DateTimeNode dateTimeNode = new DateTimeNode();
-            dateTimeNode.text = group;
-            dateTimeNode.index = matcher.start();
-            dateTimeNode.resultText = resultText;
-            dateTimeNode.type = DateTimeNode.TYPE_TIME;
-
-            dateTimeNodes.add(dateTimeNode);
-
-
-        }
         matcher = TextPattern.REG_EXP_TIME_3.matcher(sourceText);
         while (matcher.find()) {
 
@@ -488,45 +475,21 @@ public abstract class AbstractTextParser {
             dateTimeNodes.add(dateTimeNode);
         }
 
-        SimpleDateFormat sdf = (SimpleDateFormat) DateFormat.getInstance();
-        sdf.applyPattern("HH:mm");
-        sdf.setTimeZone(ParserTime.now().getTimeZone());
-
-        Map<String, Long> UNIT_MAP = new HashMap<>();
-
-        UNIT_MAP.put(TextPattern.WORD_MINUTE_ALIAS, 60l);
-        UNIT_MAP.put(TextPattern.WORD_SECOND, 1l);
-        UNIT_MAP.put(TextPattern.WORD_HOUR_UNIT, 60 * 60l);
-        UNIT_MAP.put(TextPattern.WORD_15_MINUTES, 15 * 60l);
-
-        for (Map.Entry<String, Long> entry : UNIT_MAP.entrySet()) {
-            String unitName = entry.getKey();
-            long unitValue = entry.getValue();  //两天后
-            matcher = Pattern.compile(String.format(TextPattern.WORD_NEXT_PATTERN, unitName)).matcher(sourceText);
+        SimpleDateFormat sdf = ParserTime.format("HH:mm");
+        for (OffsetRule rule : TIME_OFFSETS) {
+            long unitValue = rule.seconds;
+            matcher = rule.pattern.matcher(sourceText);
             while (matcher.find()) {
-                String numStr = matcher.group();
-                for (int i = 0; i < TextPattern.CHINESE_WORD_NUMBER.length; i++) {
-                    numStr = numStr.replaceAll(TextPattern.CHINESE_WORD_NUMBER[i], String.valueOf(i));
-                }
+                String numStr = DateTimeHelper.replaceChineseNumberToArbirc(matcher.group());
 
-                for (int i = 0; i < TextPattern.LOCAL_CHINESE_NUMBER_WORD.length; i++) {
-                    numStr = numStr.replaceAll(TextPattern.LOCAL_CHINESE_NUMBER_WORD[i], String.valueOf(i + 1));
-                }
-
-                long weektime = 0;
-                if (numStr.startsWith(TextPattern.WORD_TIME_MINUTE_HALE)) {
-                    float timeVal = 0.5f;
-                    weektime = (long) (ParserTime.millis() + timeVal * unitValue * 1000);
-                } else if (numStr.startsWith(TextPattern.WORD_TIME_HOUR_HALE)) {
-                    float timeVal = 0.5f;
-                    weektime = (long) (ParserTime.millis() + timeVal * unitValue * 1000);
+                long weektime;
+                if (numStr.startsWith(TextPattern.WORD_TIME_MINUTE_HALE) || numStr.startsWith(TextPattern.WORD_TIME_HOUR_HALE)) {
+                    weektime = ParserTime.millis() + unitValue * 500L;
                 } else {
-                    numStr = DateTimeHelper.replaceChineseNumberToArbirc(numStr);
-
                     String number = DateTimeHelper.readFirstNumber(numStr);
                     if (!TextSupport.isDigitsOnly(number)) continue;
 
-                    int timeVal = Integer.parseInt(number);
+                    int timeVal = quantity(number);
                     weektime = ParserTime.millis() + timeVal * unitValue * 1000;
                 }
 
@@ -545,30 +508,25 @@ public abstract class AbstractTextParser {
     }
 
 
+    private static int quantity(String number) {
+        try { return Integer.parseInt(number); }
+        catch (NumberFormatException invalid) {
+            throw new com.smartian.v2.utils.AlarmParseException(AlarmParseResult.ErrorCode.INVALID_NUMBER);
+        }
+    }
+
     public int parseFrequent() {
         String repeatText = getRepeatText();
 
+        if (TextPattern.REG_EXP_EVERY_EXECLUDE.matcher(repeatText).find())
+            throw new com.smartian.v2.utils.AlarmParseException(AlarmParseResult.ErrorCode.INVALID_REPEAT);
         String replaceText = DateTimeHelper.replaceChineseNumberToArbirc(repeatText);
-
-        Matcher matcher = TextPattern.REG_EXP_EVERY_EXECLUDE.matcher(replaceText);
-        if (matcher.find()) {
-            return -1;
-        }
-
-        for (int i = 0; i < TextPattern.LOCAL_CHINESE_NUMBER_WORD.length; i++) {
-            String word = TextPattern.LOCAL_CHINESE_NUMBER_WORD[i];
-            replaceText = replaceText.replaceAll(word, String.valueOf(i + 1));
-        }
-
-        replaceText = replaceText.replaceAll(TextPattern.WORD_LOCAL_LIANG, String.valueOf(2));
-
-        if (TextSupport.isEmpty(replaceText)) {
-            return -1;
-        }
+        if (TextSupport.isEmpty(replaceText)) return -1;
         String number = DateTimeHelper.readFirstNumber(replaceText);
         int integerValue = DateTimeHelper.getIntegerValue(number);
         if (TextSupport.isEmpty(number)) return 1;
-        return integerValue > 0 ? integerValue : -1;
+        if (integerValue <= 0) throw new com.smartian.v2.utils.AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_REPEAT);
+        return integerValue;
     }
 
 

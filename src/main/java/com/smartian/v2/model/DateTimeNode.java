@@ -13,6 +13,8 @@ public class DateTimeNode implements Comparable<DateTimeNode>, Serializable {
     public final static int TYPE_DATE = 0;
     public final static int TYPE_TIME = 1;
     public final static int TYPE_LOCATOR = 3;
+    public enum Origin { EXPLICIT, CURRENT_TIME, PERIOD_DEFAULT, INFERRED_DATE }
+    public Origin origin = Origin.EXPLICIT;
     public String text;
     public int index;
     public String resultText;

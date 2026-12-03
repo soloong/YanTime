@@ -49,6 +49,7 @@ public class DefaultTextParser extends AbstractTextParser {
         DateTimeNode timeNode = DateTimeHelper.findBestDateNode(mDateTimeNodeList,DateTimeNode.TYPE_TIME);
 
         if(dateNode==null || timeNode==null){
+            com.smartian.v2.utils.ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.NO_TIME);
             return null;
         }
         if(TextSupport.isEmpty(dateNode.resultText) || TextSupport.isEmpty(timeNode.resultText)){
@@ -67,6 +68,7 @@ public class DefaultTextParser extends AbstractTextParser {
         if (timeNode.relativeDate != null) {
             date = timeNode.relativeDate;
             dateNode.resultText = date;
+            dateNode.origin = DateTimeNode.Origin.EXPLICIT;
             dateNode.annualRule = null;
         }
         if (dateNode.annualRule != null) {
@@ -74,7 +76,7 @@ public class DefaultTextParser extends AbstractTextParser {
                 Calendar next = dateNode.annualRule.next(ParserTime.now(), time, 1, false);
                 date = ParserTime.format("yyyy-MM-dd").format(next.getTime());
                 dateNode.resultText = date;
-            } catch (IllegalArgumentException invalid) { return null; }
+            } catch (IllegalArgumentException invalid) { com.smartian.v2.utils.ParseDiagnostics.reject(invalid); return null; }
         }
         String dateTime = DateTimeHelper.getFullDateTime(date,time);
 
@@ -131,6 +133,7 @@ public class DefaultTextParser extends AbstractTextParser {
             timeNode.text = "";
             timeNode.index = 0;
             timeNode.resultText = DateTimeHelper.getCurrentTime();
+            timeNode.origin = DateTimeNode.Origin.CURRENT_TIME;
             timeNode.locatorText = "";
             timeNode.type = DateTimeNode.TYPE_TIME;
             timeNodes.add(timeNode);
@@ -192,6 +195,7 @@ public class DefaultTextParser extends AbstractTextParser {
         dateNode.text = "";
         dateNode.index = 0;
         dateNode.resultText = date;
+        dateNode.origin = DateTimeNode.Origin.INFERRED_DATE;
         dateNode.locatorText = "";
         dateNode.type = DateTimeNode.TYPE_DATE;
 

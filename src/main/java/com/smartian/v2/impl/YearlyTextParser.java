@@ -70,7 +70,7 @@ public class YearlyTextParser extends AbstractTextParser {
                 Calendar next = dateNode.annualRule.next(ParserTime.now(), time, mFrequent, true);
                 dateTime = ParserTime.format("yyyy-MM-dd HH:mm").format(next.getTime());
                 dateNode.resultText = ParserTime.format("yyyy-MM-dd").format(next.getTime());
-            } catch (IllegalArgumentException invalid) { return null; }
+            } catch (IllegalArgumentException invalid) { com.smartian.v2.utils.ParseDiagnostics.reject(invalid); return null; }
         } else {
             dateTime = formatYearDateTime(date,time);
         }
@@ -127,6 +127,7 @@ public class YearlyTextParser extends AbstractTextParser {
 
             DateTimeNode timeNode = new DateTimeNode();
             timeNode.text = "";
+            timeNode.origin = DateTimeNode.Origin.INFERRED_DATE;
             timeNode.index = 0;
             timeNode.resultText = DateTimeHelper.getToday();
             timeNode.locatorText = "";
@@ -140,6 +141,7 @@ public class YearlyTextParser extends AbstractTextParser {
             dateTimeNode.text = "";
             dateTimeNode.index = 0;
             dateTimeNode.resultText = currentTime;
+            dateTimeNode.origin = DateTimeNode.Origin.CURRENT_TIME;
             dateTimeNode.locatorText = "";
             dateTimeNode.type = DateTimeNode.TYPE_TIME;
             timeNodes.add(dateTimeNode);
@@ -160,6 +162,7 @@ public class YearlyTextParser extends AbstractTextParser {
     }
 
     private static String formatYearDateTime(String date, String time) {
+        if (DateTimeHelper.formatTime(time) == null) return null;
         if(TextSupport.isEmpty(date) && TextSupport.isEmpty(time)) return null;
 
         Calendar calendar = ParserTime.now();

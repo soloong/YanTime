@@ -32,7 +32,7 @@ public interface TextPattern {
     String WORD_MONTH_UNIT = "个月";
     String WORD_YEAY = "年";
     String WORD_LOCAL_LIANG = "两";
-    String WORD_EXP_EVERY = "每(隔|个)?(\\d|俩|仨|两|一|二|三|四|五|六|七|八|九|十)*(个)?";
+    String WORD_EXP_EVERY = "每(隔|个)?(\\d|俩|仨|两|一|二|三|四|五|六|七|八|九|十|零|〇|百|千|万)*(个)?";
 
     String WORD_THIS_MONTH = "(这|本)月";
     String WORD_THIS_YEAR = "(今|本)年";
@@ -80,11 +80,11 @@ public interface TextPattern {
 
 
     Pattern REG_EXP_TIME = Pattern.compile("\\d{1,2}:\\d{1,2}");
-    Pattern REG_EXP_TIME_1 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点(过)?[零〇一二两三四五六七八九十0-9]{1,3}分");
-    Pattern REG_EXP_TIME_2 = Pattern.compile("\\d{1,2}点(过)?\\d{1,2}(分)?");
-    Pattern REG_EXP_TIME_3 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点[一二三四0-9]{1,2}刻");
+    Pattern REG_EXP_TIME_1 = Pattern.compile("[零〇一二两俩仨三四五六七八九十0-9]{1,3}点(过)?[零〇一二两俩仨三四五六七八九十0-9]{1,3}分");
+    Pattern REG_EXP_TIME_2 = Pattern.compile("[零〇一二两俩仨三四五六七八九十0-9]{1,3}点(过)?[零〇一二两俩仨三四五六七八九十0-9]{1,3}(分)?");
+    Pattern REG_EXP_TIME_3 = Pattern.compile("[零〇一二两俩仨三四五六七八九十0-9]{1,3}点[一二三四0-9]{1,2}刻");
     Pattern REG_EXP_TIME_4 = Pattern.compile("午时\\w{1,2}刻");
-    Pattern REG_EXP_TIME_5 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点(整|钟|半)?");
+    Pattern REG_EXP_TIME_5 = Pattern.compile("[零〇一二两俩仨三四五六七八九十0-9]{1,3}点(整|钟|半)?");
     String WORD_HOUR_POINT = "点";
     String WORD_MINUTE = "分";
     String WORD_HOUR = "时";

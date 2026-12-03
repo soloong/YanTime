@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /** Recognize calendar fields without inferring a year before the alarm time is known. */
 public final class CalendarDateParser {
-    private static final String NUMBER = "[零〇一二两三四五六七八九十百0-9]+";
+    private static final String NUMBER = "[零〇一二两俩仨三四五六七八九十百千万0-9]+";
     private static final Pattern DATE = Pattern.compile("(?:(今年|本年|明年|后年|下一年|下下年|"
             + NUMBER + "年))?(" + NUMBER + ")月(" + NUMBER + ")(?:日|号)?");
     private static final Pattern RELATIVE_MONTH = Pattern.compile("(本月|这月|这个月|下月|下个月|下下月|下下个月)("
@@ -19,7 +19,7 @@ public final class CalendarDateParser {
 
     public static List<DateTimeNode> parse(String source) {
         List<DateTimeNode> nodes = new ArrayList<>();
-        Matcher dates = DATE.matcher(source);
+        Matcher dates = DATE.matcher(maskRepeatYears(source));
         while (dates.find()) {
             AnnualDateRule rule = new AnnualDateRule();
             rule.kind = AnnualDateRule.SOLAR;
@@ -27,7 +27,12 @@ public final class CalendarDateParser {
             rule.day = number(dates.group(3));
             rule.explicitYear = year(dates.group(1));
             // A leap year validates the largest possible day for each month.
-            rule.dateInYear(rule.explicitYear > 0 ? rule.explicitYear : 2000);
+            try { rule.dateInYear(rule.explicitYear > 0 ? rule.explicitYear : 2000); }
+            catch (IllegalArgumentException invalid) {
+                com.smartian.v2.AlarmParseResult.ErrorCode code = invalid instanceof AlarmParseException
+                        ? ((AlarmParseException) invalid).code : com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE;
+                throw new AlarmParseException(code, dates.start(), dates.end());
+            }
             DateTimeNode node = node(dates);
             node.annualRule = rule;
             Calendar date = rule.explicitYear > 0 ? rule.dateInYear(rule.explicitYear)
@@ -45,10 +50,21 @@ public final class CalendarDateParser {
             date.setLenient(false);
             date.set(Calendar.DAY_OF_MONTH, number(relative.group(2)));
             DateTimeNode node = node(relative);
-            node.resultText = ParserTime.format("yyyy-MM-dd").format(date.getTime());
+            try { node.resultText = ParserTime.format("yyyy-MM-dd").format(date.getTime()); }
+            catch (IllegalArgumentException invalid) {
+                throw new AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE, relative.start(), relative.end());
+            }
             nodes.add(node);
         }
         return nodes;
+    }
+
+    /** An interval such as 每四年 is not an explicit calendar year. Preserve source offsets. */
+    static String maskRepeatYears(String source) {
+        StringBuilder masked = new StringBuilder(source);
+        Matcher repeated = com.smartian.v2.TextPattern.REG_EXP_YEAR.matcher(source);
+        while (repeated.find()) for (int i = repeated.start(); i < repeated.end(); i++) masked.setCharAt(i, ' ');
+        return masked.toString();
     }
 
     private static DateTimeNode node(Matcher matcher) {
@@ -59,7 +75,8 @@ public final class CalendarDateParser {
     }
 
     private static int number(String text) {
-        return Integer.parseInt(DateTimeHelper.replaceChineseNumberToArbirc(text));
+        try { return Integer.parseInt(DateTimeHelper.replaceChineseNumberToArbirc(text)); }
+        catch (NumberFormatException invalid) { throw new AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE); }
     }
 
     private static int year(String text) {

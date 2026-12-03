@@ -89,6 +89,7 @@ public class EveryDayTextParser extends AbstractTextParser {
         dateTimeNode.text = "";
         dateTimeNode.index = 0;
         dateTimeNode.resultText = currentTime;
+            dateTimeNode.origin = DateTimeNode.Origin.CURRENT_TIME;
         dateTimeNode.locatorText = "";
         dateTimeNode.type = DateTimeNode.TYPE_TIME;
 
@@ -132,6 +133,8 @@ public class EveryDayTextParser extends AbstractTextParser {
             dateTimeNode.text = getRepeatText();
             dateTimeNode.index = getRepeatTextIndex();
             dateTimeNode.resultText = "20:00";
+            dateTimeNode.type = DateTimeNode.TYPE_TIME;
+            dateTimeNode.origin = DateTimeNode.Origin.PERIOD_DEFAULT;
             dateTimeNode.locatorText = repeatText;
 
             dateTimeNodes.add(dateTimeNode);

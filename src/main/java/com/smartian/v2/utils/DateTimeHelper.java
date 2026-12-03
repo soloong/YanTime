@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
  */
 
 public class DateTimeHelper  implements TextPattern {
+    private static final Pattern QUARTER_TIME = Pattern.compile("([0-9]{1,2}):([1-3])刻");
 
     public static DateTimeNode findBestDateNode(List<DateTimeNode> dateTimeNodes, int Type) {
         if(dateTimeNodes==null || dateTimeNodes.size()==0) return null;
@@ -70,6 +71,7 @@ public class DateTimeHelper  implements TextPattern {
 
     public static String getFullDateTime(String date, String time) {
         if (TextSupport.isEmpty(date) || TextSupport.isEmpty(time)) return null;
+        if (!validTime(time)) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_TIME); return null; }
         try {
             boolean inferYear = date.split("-").length == 2;
             int year = ParserTime.now().get(Calendar.YEAR);
@@ -81,7 +83,10 @@ public class DateTimeHelper  implements TextPattern {
                 java.text.SimpleDateFormat format = ParserTime.format("yyyy-MM-dd HH:mm");
                 java.util.Date value;
                 try { value = format.parse(full); }
-                catch (java.text.ParseException invalid) { if (inferYear) continue; else return null; }
+                catch (java.text.ParseException invalid) {
+                    if (inferYear) continue;
+                    ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE); return null;
+                }
                 if (!inferYear || !value.before(now.getTime())) return format.format(value);
             }
         } catch (IllegalArgumentException invalid) { return null; }
@@ -89,12 +94,13 @@ public class DateTimeHelper  implements TextPattern {
     }
 
     public static String formatTime(String time) {
-        if (!validTime(time)) return null;
+        if (!validTime(time)) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_TIME); return null; }
         String[] parts = time.split(":");
         return String.format(java.util.Locale.ROOT, "%02d:%02d", Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
     }
 
     public static String formatWeekTime(String date, String time) {
+        if (!validTime(time)) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_TIME); return null; }
         if(TextSupport.isEmpty(date) && TextSupport.isEmpty(time)) return null;
 
         Calendar calendar = ParserTime.now();
@@ -130,7 +136,8 @@ public class DateTimeHelper  implements TextPattern {
     public static String formatMonthTime(String date, String time) {
         if (TextSupport.isEmpty(date) || TextSupport.isEmpty(time)) return null;
         int day = getIntegerValue(date);
-        if (day < 1 || day > 31 || !validTime(time)) return null;
+        if (day < 1 || day > 31) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_DATE); return null; }
+        if (!validTime(time)) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_TIME); return null; }
         return String.format(java.util.Locale.ROOT, "%02d %s", day, time);
     }
 
@@ -148,52 +155,9 @@ public class DateTimeHelper  implements TextPattern {
         } catch (IllegalArgumentException invalid) { return null; }
     }
     public static String replaceChineseNumberToArbirc(String dateText) {
-        if (dateText == null) return WORD_EMPTY;
-        dateText = dateText.replace("两", "二").replace("〇", "零");
-        for (int i = 0; i< TextPattern.CHINESE_WORD_NUMBER.length; i++){
-            String ch = TextPattern.CHINESE_WORD_NUMBER[i];
-            dateText = dateText.replaceAll(ch,String.valueOf(i));
-        }
-        for (int i=0;i<CHINES_NUMBER_UNITS.length;i++) {
-            dateText = makeUnitWordToNumber(dateText, CHINES_NUMBER_UNITS[i], (int) Math.pow(10,i+1));
-        }
-        return dateText;
+        return ChineseNumberNormalizer.normalize(dateText);
     }
 
-    private static String makeUnitWordToNumber(String message, String unit, int delta) {
-
-        if(TextSupport.isEmpty(message)) {
-            return TextPattern.WORD_EMPTY;
-        }
-        if(!message.contains(unit)) {
-            return message;
-        }
-
-        for (int i=1;i<10;i++){  //时间
-            for (int j=1;j<delta;j++){
-                int dx = delta / 10;
-                if(j<dx) {
-                    if (message.contains(i + unit +"0"+ j)) {
-                        message = message.replaceAll(i + unit+"0" + j, i + "0" + j);
-                    }
-                }else {
-                    if (message.contains(i + unit + j)) {
-                        message = message.replaceAll(i + unit + j, i + "" + j);
-                    }
-                }
-            }
-            if(message.contains(i+unit)) {
-                message = message.replaceAll(i + unit, (i*delta)+"");
-            }
-        }
-        for (int j=1;j<delta;j++){
-            if(message.contains(unit+j)) {
-                message = message.replaceAll(unit+j,"1"+j);
-            }
-        }
-        message = message.replaceAll(unit,delta+"");
-        return message;
-    }
     public static String getToday() {
         Calendar today = ParserTime.now();
         return ParserTime.format("yyyy-MM-dd").format(today.getTime());
@@ -247,8 +211,8 @@ public class DateTimeHelper  implements TextPattern {
         if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);
 
-        timeText = timeText.replaceAll(TextPattern.WORD_HOUR_POINT,":").replaceAll(TextPattern.WORD_MINUTE,"");
-        timeText = timeText.replaceAll(TextPattern.WORD_TIME_AFTER,"");
+        timeText = timeText.replace(TextPattern.WORD_HOUR_POINT,":").replace(TextPattern.WORD_MINUTE,"");
+        timeText = timeText.replace(TextPattern.WORD_TIME_AFTER,"");
         Matcher matcher = TextPattern.REG_EXP_TIME.matcher(timeText);
         if(matcher.matches()){
             return timeText;
@@ -261,25 +225,14 @@ public class DateTimeHelper  implements TextPattern {
         if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);
 
-        timeText = timeText.replaceAll(TextPattern.WORD_HOUR_POINT,":")
-                .replaceAll(TextPattern.WORD_MINUTE,"");
+        timeText = timeText.replace(TextPattern.WORD_HOUR_POINT,":")
+                .replace(TextPattern.WORD_MINUTE,"");
 
-        timeText = timeText.replaceAll(TextPattern.WORD_TIME_MID_DAY,"12:");
+        timeText = timeText.replace(TextPattern.WORD_TIME_MID_DAY,"12:");
 
-        for (int i=0;i<24;i++) {
-            for (int k = 1; k < 4; k++) {
-                String word = i + ":" + k + "刻";
-                if (!timeText.contains(word)) {
-                    continue;
-                }
-                timeText = timeText.replaceAll(word, i + ":" + (k * 15) + "");
-            }
-        }
-        Matcher matcher = TextPattern.REG_EXP_TIME.matcher(timeText);
-        if(matcher.matches()){
-            return timeText;
-        }
-        return WORD_EMPTY;
+        Matcher quarter = QUARTER_TIME.matcher(timeText);
+        if (!quarter.matches() || Integer.parseInt(quarter.group(1)) > 23) return WORD_EMPTY;
+        return quarter.group(1) + ":" + (Integer.parseInt(quarter.group(2)) * 15);
     }
 
     public static String entireTimeNumberToNumber(String time) {
@@ -287,7 +240,7 @@ public class DateTimeHelper  implements TextPattern {
         String timeText = replaceChineseNumberToArbirc(time);
 
         if(timeText.contains(WordConstant.DOT_HALF_TEXT)) {
-            timeText = timeText.replaceAll(WordConstant.DOT_HALF_TEXT, WordConstant.DOT_HALF_TEXT_2);
+            timeText = timeText.replace(WordConstant.DOT_HALF_TEXT, WordConstant.DOT_HALF_TEXT_2);
         }
         String  min = readNextNumberAtFlag(timeText,TextPattern.WORD_HOUR_POINT);
         String  hour  = readFirstNumber(timeText);
@@ -377,7 +330,7 @@ public class DateTimeHelper  implements TextPattern {
             }
         }
 
-        Matcher matcher = TextPattern.REG_EXP_YEAR_ONLY.matcher(sourceText);
+        Matcher matcher = TextPattern.REG_EXP_YEAR_ONLY.matcher(CalendarDateParser.maskRepeatYears(sourceText));
         int THIS_YEAR = ParserTime.now().get(Calendar.YEAR);
 
         while (matcher.find()){

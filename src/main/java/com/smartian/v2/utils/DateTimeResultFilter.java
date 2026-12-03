@@ -35,10 +35,24 @@ public class DateTimeResultFilter {
     public static String getClosestDateTime(ScheduleTaskBean scheduleTask) {
 
         if(scheduleTask==null ) return null;
+        if (scheduleTask.getReminderRelation() != null) {
+            com.smartian.v2.model.ReminderRelation relation = scheduleTask.getReminderRelation();
+            if (relation.event == null || relation.event == scheduleTask) return null;
+            Calendar reference = ParserTime.now();
+            String event = getClosestDateTime(relation.event, relation.eventCutoff(reference));
+            if (event == null) return null;
+            try {
+                Calendar eventTime = (Calendar) reference.clone();
+                eventTime.setTime(ParserTime.format("yyyy-MM-dd HH:mm").parse(event));
+                return ParserTime.format("yyyy-MM-dd HH:mm").format(relation.reminderTime(eventTime).getTime());
+            } catch (java.text.ParseException | IllegalArgumentException invalid) { return null; }
+        }
         String dateTime = scheduleTask.getDateTime();
         String dateformat = scheduleTask.getDateTimeFormat();
         int repeatType = scheduleTask.getRepeatType();
-        if (dateTime == null || dateformat == null) return null;
+        if (dateTime == null || dateformat == null) {
+            ParseDiagnostics.rejectIfAbsent(com.smartian.v2.AlarmParseResult.ErrorCode.INVALID_TIME); return null;
+        }
 
         if (scheduleTask.getAnnualDateRule() != null) {
             try {
@@ -46,7 +60,7 @@ public class DateTimeResultFilter {
                 Calendar next = scheduleTask.getAnnualDateRule().next(ParserTime.now(), time,
                         scheduleTask.getFraquent(), repeatType == TextPattern.REPEAT_YEARLY);
                 return ParserTime.format("yyyy-MM-dd HH:mm").format(next.getTime());
-            } catch (IllegalArgumentException invalid) { return null; }
+            } catch (IllegalArgumentException invalid) { ParseDiagnostics.reject(invalid); return null; }
         }
         try {
             Calendar reference = ParserTime.now();
@@ -59,7 +73,7 @@ public class DateTimeResultFilter {
                 result.setTime(parsed);
                 reference.set(Calendar.SECOND, 0);
                 reference.set(Calendar.MILLISECOND, 0);
-                if (result.before(reference)) return null;
+                if (result.before(reference)) { ParseDiagnostics.reject(com.smartian.v2.AlarmParseResult.ErrorCode.PAST_TIME); return null; }
             } else {
                 com.smartian.v2.model.CalendarRecurrence rule = scheduleTask.getCalendarRecurrence();
                 if (rule == null) {
@@ -69,7 +83,8 @@ public class DateTimeResultFilter {
                 result = rule.next(reference);
             }
             return ParserTime.format("yyyy-MM-dd HH:mm").format(result.getTime());
-        } catch (IllegalArgumentException | NullPointerException invalid) { return null; }
+        } catch (IllegalArgumentException invalid) { ParseDiagnostics.reject(invalid); return null; }
+        catch (NullPointerException invalid) { return null; }
     }
 
     public static boolean isWorkDay(Calendar calendar) {
@@ -123,6 +138,9 @@ public class DateTimeResultFilter {
     }
 
     public static String findSubject(String source, ScheduleTaskBean scheduleTask) {
+        if (scheduleTask != null && !TextSupport.isEmpty(scheduleTask.getSubjectText())) {
+            return scheduleTask.getSubjectText();
+        }
         if(TextSupport.isEmpty(source)){
             return "有一个定时任务";
         }

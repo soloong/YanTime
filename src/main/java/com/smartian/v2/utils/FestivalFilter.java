@@ -137,7 +137,7 @@ public class FestivalFilter {
         if (offset.find()) {
             String number = DateTimeHelper.replaceChineseNumberToArbirc(offset.group(2).replace("两", "二"));
             int days = Integer.parseInt(number);
-            if (days > 366) throw new IllegalArgumentException("Festival offset exceeds 366 days");
+            if (days > 366) throw new AlarmParseException(com.smartian.v2.AlarmParseResult.ErrorCode.UNSUPPORTED_OFFSET);
             rule.offsetDays += offset.group(1).equals("前") ? -days : days;
             end += offset.end();
         }
