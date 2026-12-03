@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    plugins {
+        id 'com.android.library' version '4.1.2'
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'com.android.library') {
+                useModule('com.android.tools.build:gradle:4.1.2')
+            }
+        }
+    }
+}
+rootProject.name = 'AsrClockParser'

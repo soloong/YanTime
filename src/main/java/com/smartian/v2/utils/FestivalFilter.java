@@ -1,16 +1,13 @@
 package com.smartian.v2.utils;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.TextSupport;
 
-import com.smartian.v2.TextPattern;
+import com.smartian.v2.model.AnnualDateRule;
 import com.smartian.v2.model.DateTimeNode;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,9 +17,7 @@ import java.util.regex.Pattern;
  */
 
 public class FestivalFilter {
-    private SimpleDateFormat SDF = new SimpleDateFormat();
-    private  final String QM_FESTIVAL = "清明节";
-    static  FestivalFilter instance;
+    private static final FestivalFilter INSTANCE = new FestivalFilter();
 
     private final String[][] COMMON_FESTEVL_WORDS = {
             {"3-8","妇女节","三八妇女节","38妇女","三八节"},
@@ -36,8 +31,6 @@ public class FestivalFilter {
             {"12-12","双十二","双12"},
             {"7-1","建党节","七一建党节","71建党节","香港回归纪念日"},
             {"8-1","建军节","八一建党节","81建党节"},
-            {"5-10","母亲节"},
-            {"6-21","父亲节"},
             {"9-3","抗战纪念日","抗战胜利纪念日"},
             {"3-12","植树节","植树日"},
             {"3-22","节水节","节水日"},
@@ -59,203 +52,106 @@ public class FestivalFilter {
             {"7-14","中元节","鬼节"},
             {"8-15","中秋节"},
             {"2-2","龙抬头节"},
-            {"2-2","七夕女儿节"},
             {"9-9","重阳节"},
-            {"12-21","冬至"},
-            {"12-8","腊八节","腊月二十三","小年"},
+            {"12-8","腊八节"},
+            {"12-23","腊月二十三","小年"},
             {"1^1-1","除夕"}//表示1月初1向前推进1天， 1-1^2向后推进2天
 
     };
 
-    public static  FestivalFilter getInstance(){
-        if(instance==null){
-            instance = new FestivalFilter();
-        }
-        return instance;
-    }
-
-    public List<DateTimeNode>  getFilterDateNodes(String sourceText)  {
-        List<DateTimeNode> dateTimeNodes = new ArrayList<>();
-        if(TextUtils.isEmpty(sourceText)) return dateTimeNodes;
-        DateTimeNode yearNode = DateTimeHelper.tryGetYearNode(sourceText);
-
-        for (int i=0;i<COMMON_FESTEVL_WORDS.length;i++){
-            String[] festvalNames = COMMON_FESTEVL_WORDS[i];
-            if(festvalNames==null) continue;
-
-            String festvalDate = festvalNames[0];
-
-            for (int j=1;j<festvalNames.length;j++){
-                String festvalName = festvalNames[j];
-                if(!sourceText.contains(festvalName))  continue;
-
-                String locatorText = "";
-                String resultText  = festvalDate;
-                if(yearNode.index>=0){
-                    locatorText = yearNode.text;
-                    resultText = String.format("%s-%s",yearNode.resultText,festvalDate);
-                }
-                DateTimeNode dateTimeNode = new DateTimeNode();
-                dateTimeNode.text = festvalName;
-                dateTimeNode.locatorText = locatorText;
-                dateTimeNode.index = sourceText.lastIndexOf(festvalName);
-                dateTimeNode.resultText = resultText;
-
-                dateTimeNodes.add(dateTimeNode);
-            }
-        }
-
-        for (int i=0;i<LUNAR_FESTIVAL_WORDS.length;i++){
-            String[] festvalNames = LUNAR_FESTIVAL_WORDS[i];
-            for (int j=1;j<festvalNames.length;j++){
-                String festvalName = festvalNames[j];
-                if(!sourceText.contains(festvalName))  continue;
-                String locatorText = "";
-                String date = chineseFestivalToSolarDate(yearNode.resultText,festvalNames[0]);
-
-                String resultText  = date;
-                if(yearNode.index>=0){
-                    locatorText = yearNode.text;
-                }
-                if(TextUtils.isEmpty(date)) continue;
-
-                DateTimeNode dateTimeNode = new DateTimeNode();
-                dateTimeNode.text = festvalName;
-                dateTimeNode.locatorText = locatorText;
-                dateTimeNode.index = sourceText.lastIndexOf(festvalName);
-                dateTimeNode.resultText = resultText;
-                dateTimeNodes.add(dateTimeNode);
-            }
-        }
-
-        DateTimeNode dateTimeNode = handleQMFestival(yearNode,sourceText);
-        if(dateTimeNode!=null){
-            dateTimeNodes.add(dateTimeNode);
-        }
-
-        if(dateTimeNodes!=null){
-            Collections.sort(dateTimeNodes);
-        }
-
-        return dateTimeNodes;
-    }
-
-    private DateTimeNode handleQMFestival(DateTimeNode yearNode,String sourceText) {
-        if(!sourceText.contains(QM_FESTIVAL)){
-            return null;
-        }
-        Calendar calendar = Calendar.getInstance();
-        SDF.applyPattern("MM-dd");
-        int targetYear = calendar.get(Calendar.YEAR);
-        boolean hasDeclareYearNode = (yearNode!=null && yearNode.index!=-1);
-        if(hasDeclareYearNode){
-            targetYear = DateTimeHelper.getIntegerValue(yearNode.resultText);
-        }
-
-        String TODAY = SDF.format(calendar.getTime());
-        String QM = getQMFestival(targetYear);
-
-        Date QMDate = null;
-        try {
-            QMDate = SDF.parse(QM);
-        } catch (ParseException e) {
-            e.printStackTrace();
-        }
-
-        if(QMDate==null) return null;
-
-        Calendar target = Calendar.getInstance();
-        target.setTimeInMillis(QMDate.getTime());
-
-        if(hasDeclareYearNode==false&& TODAY.compareTo(QM)>0){
-            calendar.add(Calendar.YEAR,1);
-        }
-        calendar.set(Calendar.DAY_OF_MONTH,target.get(Calendar.DAY_OF_MONTH));
-        calendar.set(Calendar.MONTH,target.get(Calendar.MONTH));
-
-        SDF.applyPattern("yyyy-MM-dd");
-
-        DateTimeNode dateTimeNode = new DateTimeNode();
-        dateTimeNode.text = QM_FESTIVAL;
-        dateTimeNode.locatorText = hasDeclareYearNode?yearNode.text:"";
-        dateTimeNode.index = sourceText.lastIndexOf(QM_FESTIVAL);
-        dateTimeNode.resultText = SDF.format(calendar.getTime());
-
-        return dateTimeNode;
-    }
-    private String getQMFestival(int fullYear) {
-        //清明节的日期是不固定的，规律是：闰年开始的前2年是4月4日，闰年开始的第3年和第4年是4月5日
-        if(DateTimeHelper.isLeapYear(fullYear) || DateTimeHelper.isLeapYear(fullYear -1)){
-            return "04-04";
-        }
-        else{
-            return "04-05";
-        }
-    }
-
-    private static String chineseFestivalToSolarDate(String yearNumber,String chineseDate) {
-        if( TextUtils.isEmpty(chineseDate)) return TextPattern.WORD_EMPTY;
-        int dx = 0;
-        String date = "";
-        if(chineseDate.contains("^")){
-            String[]  phases = chineseDate.split("\\^");
-            if(TextUtils.isDigitsOnly(phases[0])){
-                dx = -DateTimeHelper.getIntegerValue(phases[0]);
-                date =phases[1];
-            }else{
-                date =phases[0];
-                dx = DateTimeHelper.getIntegerValue(phases[1]);
-            }
-        }else{
-            date = chineseDate;
-        }
-        int targetYear = -1;
-        if(!TextUtils.isEmpty(yearNumber)){
-            targetYear = DateTimeHelper.getIntegerValue(yearNumber);
-        }
-        int targetMonth = DateTimeHelper.getIntegerValue(DateTimeHelper.readPrevNumberAtFlag(date,"-"));
-        int targetDay =  DateTimeHelper.getIntegerValue(DateTimeHelper.readNextNumberAtFlag(date,"-"));
-
-        SimpleDateFormat SDF = new SimpleDateFormat("yyyy-MM-dd");
-        Calendar calendar = Calendar.getInstance();
-        int  year = calendar.get(Calendar.YEAR);
-        int  month = calendar.get(Calendar.MONTH) +1;
-        int  day = calendar.get(Calendar.DAY_OF_MONTH);
-
-        int d=day;
-        int m = month;
-        int maxMonth = 24;
-
-        if (targetYear > 0) {
-            //具有确切的年份，因此只在本年度推算，最大可以跨2月 12+2
-            m = 1;
-            year = targetYear;
-            maxMonth = 14;
-
-            calendar.set(Calendar.YEAR,targetMonth);
-        }
-        for (;m<maxMonth;m++) {
-            for (;d<31;d++) {
-                int _maskMonth = m%12;
-                if(_maskMonth==0){
-                    _maskMonth=12;
-                }
-                LunarCalendarUtils.Solar solar = new LunarCalendarUtils.Solar(year, _maskMonth, d);
-                LunarCalendarUtils.Lunar lunar = LunarCalendarUtils.solarToLunar(solar);
-
-                if(lunar==null) continue;
-                if(lunar.lunarMonth==targetMonth && lunar.lunarDay==targetDay){
-                    calendar.set(year, _maskMonth-1, d);
-                    calendar.add(Calendar.DAY_OF_YEAR,dx);
-                    return SDF.format(calendar.getTime());
+    /** A festival name can contain other tokens: 清明晚上 must not also mean 明晚. */
+    public static void mergeDateNodes(List<DateTimeNode> dates, List<DateTimeNode> festivals) {
+        java.util.Iterator<DateTimeNode> iterator = dates.iterator();
+        while (iterator.hasNext()) {
+            DateTimeNode date = iterator.next();
+            for (DateTimeNode festival : festivals) {
+                if (date.index < festival.index + festival.text.length()
+                        && date.index + date.text.length() > festival.index) {
+                    iterator.remove();
+                    break;
                 }
             }
-            d=0;
-            if(targetYear==-1 && m%12==0){
-                year++;
-            }
         }
-        return TextPattern.WORD_EMPTY;
+        dates.addAll(festivals);
     }
 
+    public static FestivalFilter getInstance() { return INSTANCE; }
+
+    public List<DateTimeNode> getFilterDateNodes(String sourceText) {
+        List<DateTimeNode> nodes = new ArrayList<>();
+        if (TextSupport.isEmpty(sourceText)) return nodes;
+        DateTimeNode year = DateTimeHelper.tryGetYearNode(sourceText);
+        addRules(sourceText, COMMON_FESTEVL_WORDS, AnnualDateRule.SOLAR, year, nodes);
+        addRules(sourceText, LUNAR_FESTIVAL_WORDS, AnnualDateRule.LUNAR, year, nodes);
+        for (int i = 0; i < SolarTermCalendar.NAMES.length; i++) {
+            String name = SolarTermCalendar.NAMES[i];
+            String traditional = SolarTermCalendar.TRADITIONAL_NAMES[i];
+            addTerm(sourceText, name, i, year, nodes);
+            if (!name.equals(traditional)) addTerm(sourceText, traditional, i, year, nodes);
+        }
+        addWeekday(sourceText, "母亲节", 5, 2, year, nodes);
+        addWeekday(sourceText, "父亲节", 6, 3, year, nodes);
+        Collections.sort(nodes);
+        return nodes;
+    }
+
+    private void addRules(String text, String[][] definitions, int kind, DateTimeNode year, List<DateTimeNode> nodes) {
+        for (String[] row : definitions) {
+            String date = row[0];
+            boolean eve = date.equals("1^1-1");
+            String[] parts = (eve ? "1-1" : date).split("-");
+            for (int i = 1; i < row.length; i++) {
+                AnnualDateRule rule = new AnnualDateRule();
+                rule.kind = kind;
+                rule.month = Integer.parseInt(parts[0]);
+                rule.day = Integer.parseInt(parts[1]);
+                rule.offsetDays = eve ? -1 : 0;
+                add(text, row[i], rule, year, nodes);
+            }
+        }
+    }
+
+    private void addTerm(String text, String name, int term, DateTimeNode year, List<DateTimeNode> nodes) {
+        AnnualDateRule rule = new AnnualDateRule();
+        rule.kind = AnnualDateRule.SOLAR_TERM;
+        rule.term = term;
+        add(text, name, rule, year, nodes);
+    }
+
+    private void addWeekday(String text, String name, int month, int nth, DateTimeNode year, List<DateTimeNode> nodes) {
+        AnnualDateRule rule = new AnnualDateRule();
+        rule.kind = AnnualDateRule.WEEKDAY;
+        rule.month = month;
+        rule.day = nth;
+        add(text, name, rule, year, nodes);
+    }
+
+    private void add(String source, String name, AnnualDateRule rule,
+                     DateTimeNode year, List<DateTimeNode> nodes) {
+        int index = source.lastIndexOf(name);
+        if (index < 0) return;
+        if (year.index >= 0) rule.explicitYear = Integer.parseInt(year.resultText);
+        int end = index + name.length();
+        if (end < source.length() && source.charAt(end) == '节' && !name.endsWith("节")) end++;
+        Matcher offset = Pattern.compile("^(前|后)([零〇一二两三四五六七八九十百千0-9]+)天").matcher(source.substring(end));
+        if (offset.find()) {
+            String number = DateTimeHelper.replaceChineseNumberToArbirc(offset.group(2).replace("两", "二"));
+            int days = Integer.parseInt(number);
+            if (days > 366) throw new IllegalArgumentException("Festival offset exceeds 366 days");
+            rule.offsetDays += offset.group(1).equals("前") ? -days : days;
+            end += offset.end();
+        }
+        DateTimeNode node = new DateTimeNode();
+        node.index = index;
+        node.text = source.substring(index, end);
+        node.locatorText = year.index >= 0 ? year.text : "";
+        node.annualRule = rule;
+        // Initial date is only a candidate. Resolve again after combining the alarm time.
+        Calendar date;
+        if (rule.explicitYear > 0) date = rule.dateInYear(rule.explicitYear);
+        else date = rule.next(ParserTime.now(), DateTimeHelper.getCurrentTime(), 1, false);
+        rule.anchorYear = 0;
+        node.resultText = ParserTime.format("yyyy-MM-dd").format(date.getTime());
+        nodes.add(node);
+    }
 }

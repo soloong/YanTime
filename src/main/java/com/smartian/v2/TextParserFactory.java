@@ -95,10 +95,10 @@ public abstract class TextParserFactory {
 
         Matcher matcher = pattern.matcher(info.text);
         while(matcher.find()){
-            int startIndex = matcher.regionStart();
+            int startIndex = matcher.start();
             if(startIndex>info.index || info.repeatType!=expectRepeatType){
                 info.repeatType = expectRepeatType;
-                info.index = matcher.regionStart();
+                info.index = matcher.start();
                 info.patternText = matcher.group();
             }
         }

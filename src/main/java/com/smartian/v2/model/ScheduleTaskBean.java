@@ -15,6 +15,16 @@ public class ScheduleTaskBean implements Serializable{
     private String dateTimeFormat;
     private List<DateTimeNode> dateTimeNodes;
     private String repeatText;
+    private CalendarRecurrence calendarRecurrence;
+    public CalendarRecurrence getCalendarRecurrence() { return calendarRecurrence; }
+    public void setCalendarRecurrence(CalendarRecurrence rule) { calendarRecurrence = rule; }
+    /** Keep dateTimeNodes when persisting alarms so movable dates can be recalculated. */
+    public AnnualDateRule getAnnualDateRule() {
+        if (dateTimeNodes != null) for (DateTimeNode node : dateTimeNodes) {
+            if (node.type == DateTimeNode.TYPE_DATE && node.annualRule != null) return node.annualRule;
+        }
+        return null;
+    }
     public int getFraquent() {
         return fraquent;
     }

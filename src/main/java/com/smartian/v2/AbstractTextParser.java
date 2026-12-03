@@ -1,6 +1,8 @@
 package com.smartian.v2;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 import com.smartian.v2.model.DateTimeNode;
 import com.smartian.v2.model.ScheduleTaskBean;
@@ -57,36 +59,8 @@ public abstract class AbstractTextParser {
 
         final List<DateTimeNode> dateTimeNodes = new ArrayList<>();
 
-        Matcher matcher = TextPattern.REG_EXP_DATE_LEVEL_1.matcher(sourceText);
-        while (matcher.find()) {
-            DateTimeNode dateTimeNode = new DateTimeNode();
-            String group = matcher.group();
-            String resultText = DateTimeHelper.dateNumberTextToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
-
-            Matcher dateTextMater = TextPattern.REG_EXP_DATE_LEVEL_3.matcher(group);
-            while (dateTextMater.find()) {
-                group = dateTextMater.group();
-            }
-            dateTimeNode.text = group;
-            dateTimeNode.index = matcher.start();
-            dateTimeNode.resultText = resultText;
-
-            dateTimeNodes.add(dateTimeNode);
-        }
-
-
-        matcher = TextPattern.REG_EXP_TODAY.matcher(sourceText);
-        while (matcher.find()) {
-            DateTimeNode dateTimeNode = new DateTimeNode();
-            String group = matcher.group();
-            String resultText = DateTimeHelper.getToday();
-            dateTimeNode.text = group;
-            dateTimeNode.index = matcher.start();
-            dateTimeNode.resultText = resultText;
-
-            dateTimeNodes.add(dateTimeNode);
-        }
+        dateTimeNodes.addAll(com.smartian.v2.utils.CalendarDateParser.parse(sourceText));
+        Matcher matcher;
 
         matcher = TextPattern.REG_EXP_TODAY.matcher(sourceText);
         while (matcher.find()) {
@@ -169,16 +143,22 @@ public abstract class AbstractTextParser {
                 numStr = DateTimeHelper.replaceChineseNumberToArbirc(numStr);
 
                 String number = DateTimeHelper.readFirstNumber(numStr);
-                if (!TextUtils.isDigitsOnly(number)) continue;
+                if (!TextSupport.isDigitsOnly(number)) continue;
 
                 long timeVal = Integer.parseInt(number);
-                long weektime = System.currentTimeMillis() + timeVal * unitValue * 1000;
+                Calendar relative = ParserTime.now();
+                if (TextPattern.WORD_MONTH.equals(unitName) || TextPattern.WORD_MONTH_UNIT.equals(unitName)) {
+                    relative.add(Calendar.MONTH, (int) timeVal);
+                } else {
+                    relative.add(Calendar.DAY_OF_MONTH, (int) (timeVal * (unitValue / 86400)));
+                }
+                long weektime = relative.getTimeInMillis();
 
                 DateTimeNode dateTimeNode = new DateTimeNode();
                 String group = matcher.group();
                 dateTimeNode.text = group;
                 dateTimeNode.index = matcher.start();
-                dateTimeNode.resultText = TextPattern.sDateFormat.format(weektime);
+                dateTimeNode.resultText = ParserTime.format("yyyy-MM-dd").format(weektime);
 
                 dateTimeNodes.add(dateTimeNode);
             }
@@ -187,7 +167,7 @@ public abstract class AbstractTextParser {
         matcher = TextPattern.REG_EXP_WEEK_DATE.matcher(sourceText);
         while (matcher.find()) {
             String group = matcher.group();
-            if (TextUtils.isEmpty(group)) continue;
+            if (TextSupport.isEmpty(group)) continue;
 
             String dayOfWeek = String.valueOf(group.charAt(group.length() - 1));
 
@@ -205,7 +185,7 @@ public abstract class AbstractTextParser {
             }
 
             String weekDay = DateTimeHelper.readFirstNumber(dayOfWeek);
-            if (TextUtils.isEmpty(weekDay) || !TextUtils.isDigitsOnly(weekDay)) continue;
+            if (TextSupport.isEmpty(weekDay) || !TextSupport.isDigitsOnly(weekDay)) continue;
 
             String date = DateTimeHelper.makeWeekToDate(weekDay);
 
@@ -235,7 +215,7 @@ public abstract class AbstractTextParser {
         if (timeNodes.size() != 0 || locatorNodes.size() == 0) return;
         String textTime = null;
         DateTimeNode lastLocator = locatorNodes.get(locatorNodes.size() - 1);
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
         int minute = calendar.get(Calendar.MINUTE);
 
@@ -277,7 +257,7 @@ public abstract class AbstractTextParser {
             }
         }
 
-        if (TextUtils.isEmpty(textTime)) return;
+        if (TextSupport.isEmpty(textTime)) return;
 
         DateTimeNode dateTimeNode = new DateTimeNode();
         dateTimeNode.text = lastLocator.text;
@@ -313,30 +293,30 @@ public abstract class AbstractTextParser {
                 dateTimeNode.locatorText = locatorTexts[j];
 
                 if (i == 0) {
-                    if (!TextUtils.isEmpty(hour)) {
+                    if (!TextSupport.isEmpty(hour)) {
                         int hourNum = DateTimeHelper.getIntegerValue(hour);
                         if (hourNum > 12) {
                             hour = String.format("%s", hourNum - 12);
                         }
-                    } else if (TextUtils.isEmpty(hour) && TextUtils.isEmpty(minutes)) {
+                    } else if (TextSupport.isEmpty(hour) && TextSupport.isEmpty(minutes)) {
                         hour = "1";
                         minutes = "0";
                     }
                 } else if (i == 1) {
-                    if (!TextUtils.isEmpty(hour)) {
+                    if (!TextSupport.isEmpty(hour)) {
                         int hourNum = DateTimeHelper.getIntegerValue(hour);
                         if (hourNum >= 20) {
                             hour = "8";
                         }
-                    } else if (TextUtils.isEmpty(hour) && TextUtils.isEmpty(minutes)) {
+                    } else if (TextSupport.isEmpty(hour) && TextSupport.isEmpty(minutes)) {
                         hour = "8";
                         minutes = "0";
                     }
                 } else if (i == 2) {
-                    if (TextUtils.isEmpty(hour) && TextUtils.isEmpty(minutes)) {
+                    if (TextSupport.isEmpty(hour) && TextSupport.isEmpty(minutes)) {
                         hour = "12";
                         minutes = "0";
-                    } else if (!TextUtils.isEmpty(hour)) {
+                    } else if (!TextSupport.isEmpty(hour)) {
                         int hourNum = DateTimeHelper.getIntegerValue(hour);
                         if (hourNum <= 3) {
                             hour = String.format("%s", (hourNum + 12));
@@ -344,22 +324,22 @@ public abstract class AbstractTextParser {
                         }
                     }
                 } else if (i == 3) {
-                    if (!TextUtils.isEmpty(hour)) {
+                    if (!TextSupport.isEmpty(hour)) {
                         int hourNum = DateTimeHelper.getIntegerValue(hour);
                         if (hourNum < 12) {
                             hour = String.format("%s", hourNum + 12);
                         }
-                    } else if (TextUtils.isEmpty(hour) && TextUtils.isEmpty(minutes)) {
+                    } else if (TextSupport.isEmpty(hour) && TextSupport.isEmpty(minutes)) {
                         hour = "14";
                         minutes = "0";
                     }
                 } else {
-                    if (!TextUtils.isEmpty(hour)) {
+                    if (!TextSupport.isEmpty(hour)) {
                         int hourNum = DateTimeHelper.getIntegerValue(hour);
                         if (hourNum < 12) {
                             hour = String.format("%s", hourNum + 12);
                         }
-                    } else if (TextUtils.isEmpty(hour) && TextUtils.isEmpty(minutes)) {
+                    } else if (TextSupport.isEmpty(hour) && TextSupport.isEmpty(minutes)) {
                         hour = "20";
                         minutes = "0";
                     }
@@ -374,7 +354,7 @@ public abstract class AbstractTextParser {
     protected List<DateTimeNode> parseTimeLocator(String text) {
 
         List<DateTimeNode> dateTimeNodes = new ArrayList<>();
-        if (TextUtils.isEmpty(text)) return dateTimeNodes;
+        if (TextSupport.isEmpty(text)) return dateTimeNodes;
 
         for (int i = 0; i < TextPattern.TIME_APM_LOCATOR.length; i++) {
 
@@ -405,7 +385,7 @@ public abstract class AbstractTextParser {
             String group = matcher.group();
             String resultText = DateTimeHelper.timeNumberToNumber(group);
 
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -421,7 +401,7 @@ public abstract class AbstractTextParser {
         while (matcher.find()) {
             String group = matcher.group();
             String resultText = DateTimeHelper.timeNumberToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -437,7 +417,7 @@ public abstract class AbstractTextParser {
         while (matcher.find()) {
             String group = matcher.group();
             String resultText = DateTimeHelper.timeNumberToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -454,7 +434,7 @@ public abstract class AbstractTextParser {
 
             String group = matcher.group();
             String resultText = DateTimeHelper.fourPiceTimeNumberToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -471,7 +451,7 @@ public abstract class AbstractTextParser {
 
             String group = matcher.group();
             String resultText = DateTimeHelper.fourPiceTimeNumberToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -486,7 +466,7 @@ public abstract class AbstractTextParser {
 
             String group = matcher.group();
             String resultText = DateTimeHelper.entireTimeNumberToNumber(group);
-            if (TextUtils.isEmpty(resultText)) continue;
+            if (TextSupport.isEmpty(resultText)) continue;
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -499,7 +479,7 @@ public abstract class AbstractTextParser {
         matcher = TextPattern.REG_EXP_TIME.matcher(sourceText);
         while (matcher.find()) {
             String group = matcher.group();
-            if (TextUtils.isEmpty(group)) continue;
+            if (TextSupport.isEmpty(group)) continue;
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
             dateTimeNode.index = matcher.start();
@@ -510,13 +490,14 @@ public abstract class AbstractTextParser {
 
         SimpleDateFormat sdf = (SimpleDateFormat) DateFormat.getInstance();
         sdf.applyPattern("HH:mm");
+        sdf.setTimeZone(ParserTime.now().getTimeZone());
 
         Map<String, Long> UNIT_MAP = new HashMap<>();
 
         UNIT_MAP.put(TextPattern.WORD_MINUTE_ALIAS, 60l);
         UNIT_MAP.put(TextPattern.WORD_SECOND, 1l);
         UNIT_MAP.put(TextPattern.WORD_HOUR_UNIT, 60 * 60l);
-        UNIT_MAP.put(TextPattern.WORD_15_MINUTES, 15l);
+        UNIT_MAP.put(TextPattern.WORD_15_MINUTES, 15 * 60l);
 
         for (Map.Entry<String, Long> entry : UNIT_MAP.entrySet()) {
             String unitName = entry.getKey();
@@ -535,18 +516,18 @@ public abstract class AbstractTextParser {
                 long weektime = 0;
                 if (numStr.startsWith(TextPattern.WORD_TIME_MINUTE_HALE)) {
                     float timeVal = 0.5f;
-                    weektime = (long) (System.currentTimeMillis() + timeVal * unitValue * 1000);
+                    weektime = (long) (ParserTime.millis() + timeVal * unitValue * 1000);
                 } else if (numStr.startsWith(TextPattern.WORD_TIME_HOUR_HALE)) {
                     float timeVal = 0.5f;
-                    weektime = (long) (System.currentTimeMillis() + timeVal * unitValue * 1000);
+                    weektime = (long) (ParserTime.millis() + timeVal * unitValue * 1000);
                 } else {
                     numStr = DateTimeHelper.replaceChineseNumberToArbirc(numStr);
 
                     String number = DateTimeHelper.readFirstNumber(numStr);
-                    if (!TextUtils.isDigitsOnly(number)) continue;
+                    if (!TextSupport.isDigitsOnly(number)) continue;
 
                     int timeVal = Integer.parseInt(number);
-                    weektime = System.currentTimeMillis() + timeVal * unitValue * 1000;
+                    weektime = ParserTime.millis() + timeVal * unitValue * 1000;
                 }
 
                 DateTimeNode dateTimeNode = new DateTimeNode();
@@ -554,6 +535,7 @@ public abstract class AbstractTextParser {
                 dateTimeNode.text = group;
                 dateTimeNode.index = matcher.start();
                 dateTimeNode.resultText = sdf.format(weektime);
+                dateTimeNode.relativeDate = ParserTime.format("yyyy-MM-dd").format(weektime);
 
                 dateTimeNode.type = DateTimeNode.TYPE_TIME;
                 dateTimeNodes.add(dateTimeNode);
@@ -580,7 +562,7 @@ public abstract class AbstractTextParser {
 
         replaceText = replaceText.replaceAll(TextPattern.WORD_LOCAL_LIANG, String.valueOf(2));
 
-        if (TextUtils.isEmpty(replaceText)) {
+        if (TextSupport.isEmpty(replaceText)) {
             return -1;
         }
         String number = DateTimeHelper.readFirstNumber(replaceText);

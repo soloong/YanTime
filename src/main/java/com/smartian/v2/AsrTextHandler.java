@@ -1,5 +1,7 @@
 package com.smartian.v2;
 
+import com.smartian.v2.utils.ParserTime;
+
 import android.content.Context;
 import android.text.TextUtils;
 import android.util.Log;
@@ -17,13 +19,26 @@ public class AsrTextHandler {
         this.context = context.getApplicationContext();
     }
 
-    public  AsrParserResult handle(String source) {
+    public AsrParserResult handle(String source) {
+        return handle(source, com.smartian.v2.utils.ParserTime.now());
+    }
+
+    /** Parse against a fixed reference time; its time zone is used for the alarm. */
+    public AsrParserResult handle(String source, java.util.Calendar reference) {
+        try (com.smartian.v2.utils.ParserTime.Scope ignored = com.smartian.v2.utils.ParserTime.at(reference)) {
+            return handleInternal(source);
+        } catch (IllegalArgumentException invalid) {
+            handleAsrErrorPhase();
+            return null;
+        }
+    }
+
+    private AsrParserResult handleInternal(String source) {
         if (TextUtils.isEmpty(source)) {
             return null;
         }
         long startTime = System.currentTimeMillis();
-        AbstractTextParser parser = TextParserFactory.createParser(source);
-        ScheduleTaskBean scheduleTask = parser.getScheduleTaskBean();
+        ScheduleTaskBean scheduleTask = AlarmParser.parse(source);
 
         Log.e("AsrReminder", "handle cost time ==>" + (System.currentTimeMillis() - startTime) + "," + source);
         if (scheduleTask == null) {

@@ -1,7 +1,6 @@
 package com.smartian.v2.model;
 
-import android.support.annotation.NonNull;
-import android.text.TextUtils;
+import com.smartian.v2.utils.TextSupport;
 
 import java.io.Serializable;
 
@@ -19,6 +18,9 @@ public class DateTimeNode implements Comparable<DateTimeNode>, Serializable {
     public String resultText;
     public int type = TYPE_DATE;
     public String locatorText;
+    /** Full date retained for relative durations longer than a day. */
+    public String relativeDate;
+    public com.smartian.v2.model.AnnualDateRule annualRule;
 
     @Override
     public String toString() {
@@ -32,30 +34,14 @@ public class DateTimeNode implements Comparable<DateTimeNode>, Serializable {
     }
 
     @Override
-    public int compareTo(@NonNull DateTimeNode o) {
+    public int compareTo(DateTimeNode o) {
 
-        if (!(o instanceof DateTimeNode)) return Integer.MIN_VALUE;
-        /**
-         * 可信度排名规则
-         * 1、日期时间出现的索引位置
-         * 2、结果是否为空
-         * 3、有无locator决定上下午，晚上，凌晨
-         * 4、匹配区域的长度
-         */
-        int dx = this.index - o.index;
-        if (dx != 0) return dx;
-
-        if (TextUtils.isEmpty(o.resultText) && TextUtils.isEmpty(o.resultText)) return 0;
-        if (o.resultText != null && this.resultText == null) return -1;
-        if (o.resultText == null && this.resultText != null) return 1;
-        if (TextUtils.isEmpty(o.locatorText) && TextUtils.isEmpty(o.locatorText)) return 0;
-        if (o.locatorText != null && this.locatorText == null) return -1;
-        if (o.locatorText == null && this.locatorText != null) return 1;
-        if (TextUtils.isEmpty(o.text) && TextUtils.isEmpty(text)) return 0;
-        if (o.text != null && this.text == null) return -1;
-        if (o.text == null && this.text != null) return 1;
-
-        return this.text.length() - o.text.length();
-
+        int order = (index < o.index ? -1 : index == o.index ? 0 : 1);
+        if (order != 0) return order;
+        order = (TextSupport.isEmpty(resultText) ? 0 : 1) - (TextSupport.isEmpty(o.resultText) ? 0 : 1);
+        if (order != 0) return order;
+        order = (TextSupport.isEmpty(locatorText) ? 0 : 1) - (TextSupport.isEmpty(o.locatorText) ? 0 : 1);
+        if (order != 0) return order;
+        return (text == null ? 0 : text.length()) - (o.text == null ? 0 : o.text.length());
     }
 }

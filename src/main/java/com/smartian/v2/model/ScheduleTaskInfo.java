@@ -1,6 +1,6 @@
 package com.smartian.v2.model;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.TextSupport;
 
 /**
  * Created by tianweitong on 2020/2/24.
@@ -46,7 +46,7 @@ public class ScheduleTaskInfo {
     }
 
     public String getDateTime() {
-        if(!TextUtils.isEmpty(dateTime)){
+        if(!TextSupport.isEmpty(dateTime)){
             dateTime = dateTime.trim();
         }
         return dateTime;

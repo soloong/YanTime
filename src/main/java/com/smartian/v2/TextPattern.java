@@ -72,7 +72,7 @@ public interface TextPattern {
     String WORD_EMPTY = "";
 
 
-    String WORD_NEXT_PATTERN = "\\w{1,}%s[之|以]{0,1}后";
+    String WORD_NEXT_PATTERN = "[零〇一二两俩仨三四五六七八九十百千万0-9半]+个?%s[之以]?后";
     java.lang.String TOMORROW = "明天";
     java.lang.String NEXT_MONTH_WORD = "(下月|下个月|下一个月)";
     java.lang.String NEXT_WEEK_WORD = "(下周|下星期|下礼拜|下一周|下一星期|下一个礼拜|下一个星期)";
@@ -80,11 +80,11 @@ public interface TextPattern {
 
 
     Pattern REG_EXP_TIME = Pattern.compile("\\d{1,2}:\\d{1,2}");
-    Pattern REG_EXP_TIME_1 = Pattern.compile("\\w{1,3}点(过)?\\w{1,3}分");
+    Pattern REG_EXP_TIME_1 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点(过)?[零〇一二两三四五六七八九十0-9]{1,3}分");
     Pattern REG_EXP_TIME_2 = Pattern.compile("\\d{1,2}点(过)?\\d{1,2}(分)?");
-    Pattern REG_EXP_TIME_3 = Pattern.compile("\\w{1,2}点\\w{1,2}刻");
+    Pattern REG_EXP_TIME_3 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点[一二三四0-9]{1,2}刻");
     Pattern REG_EXP_TIME_4 = Pattern.compile("午时\\w{1,2}刻");
-    Pattern REG_EXP_TIME_5 = Pattern.compile("\\d{1,2}点(整|钟|半)?");
+    Pattern REG_EXP_TIME_5 = Pattern.compile("[零〇一二两三四五六七八九十0-9]{1,3}点(整|钟|半)?");
     String WORD_HOUR_POINT = "点";
     String WORD_MINUTE = "分";
     String WORD_HOUR = "时";

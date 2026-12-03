@@ -15,6 +15,8 @@ public class Constants {
     public static final int REPEAT_EVERY_SIX_MONTHS = 6;
     public static final int REPEAT_PER_YEAR = 7;
     public static final int REPEAT_EVERY_WORKING_DAY = 8;
+    /** Use the full ScheduleTaskBean rule for intervals not covered by the legacy constants. */
+    public static final int REPEAT_CUSTOM = 9;
 
     //重复提醒状态
     public static final int EVENT_UNDO = 0;
@@ -111,6 +113,7 @@ public class Constants {
         repeatType.put(REPEAT_EVERY_THREE_MONTHS, "每3个月");
         repeatType.put(REPEAT_EVERY_SIX_MONTHS, "每6个月");
         repeatType.put(REPEAT_PER_YEAR, "每年");
+        repeatType.put(REPEAT_CUSTOM, "自定义周期");
         return repeatType;
     }
 

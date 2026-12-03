@@ -1,6 +1,8 @@
 package com.smartian.v2.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 import com.smartian.v2.AbstractTextParser;
 import com.smartian.v2.OpLog;
@@ -20,7 +22,7 @@ import java.util.List;
  */
 
 public class WeeklyTextParser extends AbstractTextParser {
-    private final SimpleDateFormat SDF = new SimpleDateFormat("yyyy-MM-dd");
+    private final SimpleDateFormat SDF = ParserTime.format("yyyy-MM-dd");
     private final List<DateTimeNode> mDateTimeNodeList = new ArrayList<>();
     private int mFrequent;
     private volatile boolean mHasParsed = false;
@@ -43,7 +45,7 @@ public class WeeklyTextParser extends AbstractTextParser {
         if (dateNode == null || timeNode == null) {
             return null;
         }
-        if (TextUtils.isEmpty(dateNode.resultText) || TextUtils.isEmpty(timeNode.resultText)) {
+        if (TextSupport.isEmpty(dateNode.resultText) || TextSupport.isEmpty(timeNode.resultText)) {
             return null;
         }
 
@@ -75,7 +77,7 @@ public class WeeklyTextParser extends AbstractTextParser {
         List<DateTimeNode> dateTimeNodes = new ArrayList<>();
         String sourceText = getSourceText();
 
-        if (TextUtils.isEmpty(sourceText)) {
+        if (TextSupport.isEmpty(sourceText)) {
             mFrequent = -1;
             return dateTimeNodes;
         }

@@ -1,8 +1,9 @@
 package com.smartian.v2;
 
-import android.util.Log;
+import com.smartian.v2.utils.ParserTime;
 
-import java.text.SimpleDateFormat;
+import java.util.logging.Logger;
+
 
 /**
  * Created by tianweitong on 2020/2/27.
@@ -10,17 +11,16 @@ import java.text.SimpleDateFormat;
 
 public class OpLog {
 
-    private static  final SimpleDateFormat SDF = new SimpleDateFormat();
     public static boolean canUse = false;
 
     public static void e(String tag, String s) {
         if(!canUse) return;
-        Log.e(tag,s);
+        Logger.getLogger(tag).warning(s);
     }
 
     public static void d(String tag, String s) {
         if(!canUse) return;
-        Log.w(tag,s);
+        Logger.getLogger(tag).fine(s);
     }
 
     public static String formatTime(long time) {
@@ -28,7 +28,7 @@ public class OpLog {
             if(time<=0){
                 return String.valueOf(time);
             }
-            return SDF.format(time);
+            return com.smartian.v2.utils.ParserTime.format("yyyy-MM-dd HH:mm:ss").format(time);
         }catch (Exception e){
             e.printStackTrace();
         }

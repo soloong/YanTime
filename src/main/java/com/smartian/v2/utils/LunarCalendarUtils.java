@@ -260,10 +260,32 @@ public class LunarCalendarUtils {
         return lunar;
     }
 
+    /** Direct inverse of solarToLunar, using the same year/month table. */
+    public static Solar lunarToSolar(int year, int month, int day, boolean isLeap) {
+        int index = year - solar_1_1[0];
+        if (index <= 0 || index >= solar_1_1.length || month < 1 || month > 12 || day < 1)
+            throw new IllegalArgumentException("Unsupported lunar date");
+        int bits = lunar_month_days[index];
+        int leap = getBitInt(bits, 4, 13);
+        if (isLeap && leap != month) throw new IllegalArgumentException("Not a leap month");
+        int slot = month - 1 + (leap != 0 && month > leap ? 1 : 0) + (isLeap ? 1 : 0);
+        int length = getBitInt(bits, 1, 12 - slot) == 1 ? 30 : 29;
+        if (day > length) throw new IllegalArgumentException("Invalid lunar day");
+        int offset = day - 1;
+        for (int i = 0; i < slot; i++) offset += getBitInt(bits, 1, 12 - i) == 1 ? 30 : 29;
+        int first = solar_1_1[index];
+        java.util.Calendar date = ParserTime.now();
+        date.clear();
+        date.set(getBitInt(first, 12, 9), getBitInt(first, 4, 5) - 1, getBitInt(first, 5, 0));
+        date.add(java.util.Calendar.DAY_OF_MONTH, offset);
+        return new Solar(date.get(java.util.Calendar.YEAR), date.get(java.util.Calendar.MONTH) + 1,
+                date.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
     public static class Solar {
-        int solarDay;
-        int solarMonth;
-        int solarYear;
+        public int solarDay;
+        public int solarMonth;
+        public int solarYear;
 
         public Solar(int solarYear, int solarMonth, int solarDay) {
             this.solarYear = solarYear;

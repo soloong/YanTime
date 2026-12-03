@@ -1,6 +1,8 @@
 package com.smartian.v2.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 
 import com.smartian.v2.AbstractTextParser;
@@ -49,7 +51,7 @@ public class YearlyTextParser extends AbstractTextParser {
         if(dateNode==null || timeNode==null){
             return null;
         }
-        if(TextUtils.isEmpty(dateNode.resultText) || TextUtils.isEmpty(timeNode.resultText)){
+        if(TextSupport.isEmpty(dateNode.resultText) || TextSupport.isEmpty(timeNode.resultText)){
             return null;
         }
 
@@ -60,14 +62,24 @@ public class YearlyTextParser extends AbstractTextParser {
 
         String date = dateNode.resultText;
         String time = timeNode.resultText;
-        String dateTime = formatYearDateTime(date,time);
+        String dateTime;
+        if (dateNode.annualRule != null) {
+            try {
+                if (dateNode.annualRule.explicitYear > 0) dateNode.annualRule.anchorYear = dateNode.annualRule.explicitYear;
+                Calendar next = dateNode.annualRule.next(ParserTime.now(), time, mFrequent, true);
+                dateTime = ParserTime.format("yyyy-MM-dd HH:mm").format(next.getTime());
+                dateNode.resultText = ParserTime.format("yyyy-MM-dd").format(next.getTime());
+            } catch (IllegalArgumentException invalid) { return null; }
+        } else {
+            dateTime = formatYearDateTime(date,time);
+        }
 
         ScheduleTaskBean scheduleTaskBean = new ScheduleTaskBean();
         scheduleTaskBean.setFraquent(mFrequent);
         scheduleTaskBean.setRepeatType(TextPattern.REPEAT_YEARLY);
         scheduleTaskBean.setRepeatText(getRepeatText());
         scheduleTaskBean.setDateTime(dateTime);
-        scheduleTaskBean.setDateTimeFormat(getDateTimeFormat());
+        scheduleTaskBean.setDateTimeFormat(dateNode.annualRule == null ? getDateTimeFormat() : "yyyy-MM-dd HH:mm");
         scheduleTaskBean.setSourceText(getSourceText());
         scheduleTaskBean.setDateTimeNodes(dateTimeNodes);
 
@@ -96,7 +108,7 @@ public class YearlyTextParser extends AbstractTextParser {
 
         List<DateTimeNode> dateTimeNodes = new ArrayList<>();
         String sourceText = getSourceText();
-        if(TextUtils.isEmpty(sourceText)) return dateTimeNodes;
+        if(TextSupport.isEmpty(sourceText)) return dateTimeNodes;
 
         mFrequent = parseFrequent();
         if(mFrequent<0) return dateTimeNodes;
@@ -104,7 +116,7 @@ public class YearlyTextParser extends AbstractTextParser {
         List<DateTimeNode> dateNodes = getParseDate();
         List<DateTimeNode> festivalDateNodes = FestivalFilter.getInstance().getFilterDateNodes(sourceText);
         if(festivalDateNodes!=null){
-            dateNodes.addAll(festivalDateNodes);
+            FestivalFilter.mergeDateNodes(dateNodes, festivalDateNodes);
             Collections.sort(dateNodes);
         }
 
@@ -147,14 +159,14 @@ public class YearlyTextParser extends AbstractTextParser {
     }
 
     private static String formatYearDateTime(String date, String time) {
-        if(TextUtils.isEmpty(date) && TextUtils.isEmpty(time)) return null;
+        if(TextSupport.isEmpty(date) && TextSupport.isEmpty(time)) return null;
 
-        Calendar calendar = Calendar.getInstance();
-        if(!TextUtils.isEmpty(date)) {
-            SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd");
+        Calendar calendar = ParserTime.now();
+        if(!TextSupport.isEmpty(date)) {
+            SimpleDateFormat simpleDateFormat = ParserTime.format("yyyy-MM-dd");
             try {
                 Date targretTimes = simpleDateFormat.parse(date);
-                Calendar target = Calendar.getInstance();
+                Calendar target = ParserTime.now();
                 target.setTimeInMillis(targretTimes.getTime());
                 calendar.set(Calendar.MONTH,target.get(Calendar.MONTH));
                 calendar.set(Calendar.DAY_OF_MONTH,target.get(Calendar.DAY_OF_MONTH));
@@ -163,7 +175,7 @@ public class YearlyTextParser extends AbstractTextParser {
             }
         }
 
-        if(!TextUtils.isEmpty(time)) {
+        if(!TextSupport.isEmpty(time)) {
             String[] timeParts = time.split(TextPattern.TIME_SEPATOR);
             if (timeParts != null && timeParts.length == 2) {
 
@@ -177,7 +189,7 @@ public class YearlyTextParser extends AbstractTextParser {
 
         }
 
-        return TextPattern.sYearsTimeFormat.format(calendar.getTimeInMillis());
+        return ParserTime.format("MM-dd HH:mm").format(calendar.getTimeInMillis());
     }
 
     @Override

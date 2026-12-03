@@ -1,6 +1,8 @@
 package com.smartian.v2.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 import com.smartian.v2.AbstractTextParser;
 import com.smartian.v2.OpLog;
@@ -43,7 +45,7 @@ public class EveryWorkDayTextParser extends AbstractTextParser {
         if( timeNode==null){
             return null;
         }
-        if( TextUtils.isEmpty(timeNode.resultText)){
+        if( TextSupport.isEmpty(timeNode.resultText)){
             return null;
         }
 
@@ -97,7 +99,7 @@ public class EveryWorkDayTextParser extends AbstractTextParser {
     }
 
     private void adjustNightTime(List<DateTimeNode> dateTimeNodes, String repeatText) {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
 
         for (int i = 0; i < dateTimeNodes.size(); i++) {
             DateTimeNode dateTimeNode = dateTimeNodes.get(i);
@@ -105,7 +107,7 @@ public class EveryWorkDayTextParser extends AbstractTextParser {
             String hour = DateTimeHelper.readPrevNumberAtFlag(resultText,":");
             String min = DateTimeHelper.readNextNumberAtFlag(resultText,":");
 
-            if(!TextUtils.isEmpty(hour)){
+            if(!TextSupport.isEmpty(hour)){
                 int integerValue = DateTimeHelper.getIntegerValue(hour);
                 if(integerValue<=12){
                     integerValue += 12;
@@ -116,7 +118,7 @@ public class EveryWorkDayTextParser extends AbstractTextParser {
                 hour = String.valueOf(integerValue);
             }
 
-            if(TextUtils.isEmpty(hour)){
+            if(TextSupport.isEmpty(hour)){
                 hour = String.valueOf(calendar.get(Calendar.HOUR_OF_DAY));
                 min = String.valueOf(calendar.get(Calendar.MINUTE));;
             }

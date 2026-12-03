@@ -1,6 +1,8 @@
 package com.smartian.v2.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 
 import com.smartian.v2.AbstractTextParser;
@@ -49,7 +51,7 @@ public class DefaultTextParser extends AbstractTextParser {
         if(dateNode==null || timeNode==null){
             return null;
         }
-        if(TextUtils.isEmpty(dateNode.resultText) || TextUtils.isEmpty(timeNode.resultText)){
+        if(TextSupport.isEmpty(dateNode.resultText) || TextSupport.isEmpty(timeNode.resultText)){
             return null;
         }
 
@@ -62,6 +64,18 @@ public class DefaultTextParser extends AbstractTextParser {
         String time = timeNode.resultText;
 
 
+        if (timeNode.relativeDate != null) {
+            date = timeNode.relativeDate;
+            dateNode.resultText = date;
+            dateNode.annualRule = null;
+        }
+        if (dateNode.annualRule != null) {
+            try {
+                Calendar next = dateNode.annualRule.next(ParserTime.now(), time, 1, false);
+                date = ParserTime.format("yyyy-MM-dd").format(next.getTime());
+                dateNode.resultText = date;
+            } catch (IllegalArgumentException invalid) { return null; }
+        }
         String dateTime = DateTimeHelper.getFullDateTime(date,time);
 
         ScheduleTaskBean scheduleTaskBean = new ScheduleTaskBean();
@@ -93,12 +107,12 @@ public class DefaultTextParser extends AbstractTextParser {
 
         String sourceText = getSourceText();
 
-        if(TextUtils.isEmpty(sourceText)) return dtns;
+        if(TextSupport.isEmpty(sourceText)) return dtns;
 
         List<DateTimeNode> dateNodes = getParseDate();
         List<DateTimeNode> festivalDateNodes = FestivalFilter.getInstance().getFilterDateNodes(sourceText);
         if(festivalDateNodes!=null){
-            dateNodes.addAll(festivalDateNodes);
+            FestivalFilter.mergeDateNodes(dateNodes, festivalDateNodes);
             Collections.sort(dateNodes);
         }
 
@@ -144,7 +158,7 @@ public class DefaultTextParser extends AbstractTextParser {
             return null;
         }
 
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
 
         int HOUR = calendar.get(Calendar.HOUR_OF_DAY);
         int MINUTE = calendar.get(Calendar.MINUTE);
@@ -161,7 +175,7 @@ public class DefaultTextParser extends AbstractTextParser {
             long stamp = DateTimeHelper.getIntegerValue(hour) * 60 + DateTimeHelper.getIntegerValue(min);
             if ((stamp - (HOUR * 60 + MINUTE)) < 0) {
                 calendar.add(Calendar.DAY_OF_MONTH, 1);
-                date = TextPattern.sDateFormat.format(calendar.getTime());
+                date = ParserTime.format("yyyy-MM-dd").format(calendar.getTime());
             } else {
                 date = DateTimeHelper.getToday();
             }
@@ -170,7 +184,7 @@ public class DefaultTextParser extends AbstractTextParser {
             date = DateTimeHelper.getToday();
         }
 
-        if(TextUtils.isEmpty(date)){
+        if(TextSupport.isEmpty(date)){
             return null;
         }
 

@@ -1,5 +1,54 @@
 # AsrClockParser
 
+#### 本轮优化：节气与未来闹钟
+
+- 内置香港天文台 1901—2100 年二十四节气日期，支持简体、繁体名称，以及“清明节”“冬至节”等带“节”的写法。运行时不联网，也不依赖经验公式。
+- 未指定年份时，选择下一次可触发的完整时间：先计算节日日期与前后偏移，再组合时刻，最后比较是否已经过去。例如“清明前三天上午九点”。偏移目前支持紧跟名称的“前/后 N 天”，范围不超过 366 天。
+- 指定“今年”“明年”“2027年”等年份时保留指定年份；一次性提醒已过则返回 `null`。未写具体时刻时沿用解析时的当前时分。整个库保持分钟精度，当前分钟可触发。
+- “每年清明”“每两年春节”保留历法规则与起始年份，逐年计算，不能仅保存换算后的公历月日。一次性闹钟确定触发年份后不再自动滚动。
+- 农历节日直接换算，避免逐日扫描；母亲节按五月第二个星期日、父亲节按六月第三个星期日计算。“小年”沿用北方腊月二十三约定，地区差异仍需业务自行扩展。
+- 修复工作日判断反向、分钟误用小时值、相对时间“一刻”、按日历加月、匹配索引、节点比较，以及“清明晚上”误识别成“明晚”等问题。相对小时/分钟时间保留完整日期，支持跨日和超过 24 小时。
+
+原来的 `AsrTextHandler.handle(source)` 继续可用，并增加了传入基准时间的重载。也可以在没有 Android UI 的环境使用核心入口：
+
+```java
+Calendar reference = Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));
+ScheduleTaskBean task = AlarmParser.parse("每年清明上午九点提醒我扫墓", reference);
+if (task != null) {
+    String next = DateTimeResultFilter.getClosestDateTime(task, reference);
+    // 保存整个 task，包括 dateTimeNodes 中的 annualRule。
+    // 后续重新求下次触发时间时，再传入新的 reference。
+}
+```
+
+`reference` 同时指定基准时刻和闹钟时区。节气表采用香港天文台发布的当地公历日期（中国现代常用日期口径），不会按设备时区重新推算交节日期；不提供精确交节时刻。范围外、非法时间及已过期的一次性提醒返回 `null`。底层工厂和历法工具仍可抛出 `IllegalArgumentException`。
+
+年度重复的节气/节日任务，`dateTimeFormat` 返回 `yyyy-MM-dd HH:mm`，`dateTime` 是已解析的完整候选时间；请使用 `getClosestDateTime` 和保存的规则继续计算，不要在业务端将其简化成固定月日。旧任务若仅保存了月日，无法恢复原来的节气或农历含义，需要用原始文本重新解析。
+
+#### 测试与数据维护
+
+JDK 8 及以上可直接运行核心回归检查，不需要 Android SDK、网络或模拟 Android 实现：
+
+```sh
+bash scripts/test-jvm.sh
+```
+
+Android 构建使用 Gradle 6.x、JDK 8/11 与 Android SDK 28：
+
+```sh
+gradle assembleDebug testDebugUnitTest
+```
+
+数据来源：[香港天文台公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/conversion.htm)，整理日期为 2026-12-03。原始文本地址为 `https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T{year}c.txt`；1909、1914、1974、2029、2030 年使用同站的 `calendar/pdf/files/{year}.pdf`。原始来源对远期接近午夜的节气日期存在预测误差有专门说明，内置数据遵循该站发布版本。
+
+可审阅的日期在 `data/solar-terms-hko.csv`，每年按“小寒、大寒、立春……冬至”排列。核对源站并更新 CSV 后运行以下命令；脚本会校验年份连续性、每年 24 项、日期合法性与顺序，再生成 Java 紧凑表：
+
+```sh
+python3 scripts/generate-solar-terms.py
+bash scripts/test-jvm.sh
+```
+
+
 #### 介绍
 闹钟文本的“中文自然语言语意解析工具”，采用非NLP方案，纯代码解析。  
 支持扩展、支持节日解析、支持自定义节日、支持重复多频次日期时间解析。  

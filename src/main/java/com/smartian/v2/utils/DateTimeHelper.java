@@ -1,6 +1,6 @@
 package com.smartian.v2.utils;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.TextSupport;
 
 
 import com.smartian.v2.TextPattern;
@@ -69,92 +69,35 @@ public class DateTimeHelper  implements TextPattern {
     }
 
     public static String getFullDateTime(String date, String time) {
-
-        if(TextUtils.isEmpty(date) && TextUtils.isEmpty(time)) return null;
-
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(Calendar.MILLISECOND,0);
-        calendar.set(Calendar.SECOND,0);
-        long todayTimeInMillis = calendar.getTimeInMillis();
-
-        String[] dateParts = date.split("\\-");
-        if(dateParts==null || dateParts.length!=3 && dateParts.length!=2){
-            return null;
-        }
-
-        calendar.get(Calendar.YEAR);
-        if(dateParts.length==3) {
-            int year = DateTimeHelper.getIntegerValue(dateParts[0]);
-            int month = DateTimeHelper.getIntegerValue(dateParts[1]);
-            int day = DateTimeHelper.getIntegerValue(dateParts[2]);
-
-            calendar.set(Calendar.YEAR, year);
-            calendar.set(Calendar.MONTH, month - 1);
-            calendar.set(Calendar.DAY_OF_MONTH, day);
-
-        }else if(dateParts.length==2){
-
-            int month = DateTimeHelper.getIntegerValue(dateParts[0]);
-            int day = DateTimeHelper.getIntegerValue(dateParts[1]);
-
-            calendar.set(Calendar.MONTH, month - 1);
-            calendar.set(Calendar.DAY_OF_MONTH, day);
-
-            while (calendar.getTimeInMillis()<todayTimeInMillis){
-                calendar.add(Calendar.YEAR,1);
-                calendar.set(Calendar.MONTH, month - 1);
-                calendar.set(Calendar.DAY_OF_MONTH, day);
+        if (TextSupport.isEmpty(date) || TextSupport.isEmpty(time)) return null;
+        try {
+            boolean inferYear = date.split("-").length == 2;
+            int year = ParserTime.now().get(Calendar.YEAR);
+            Calendar now = ParserTime.now();
+            now.set(Calendar.SECOND, 0);
+            now.set(Calendar.MILLISECOND, 0);
+            for (int y = year; y <= year + 8; y++) {
+                String full = (inferYear ? y + "-" : "") + date + " " + time;
+                java.text.SimpleDateFormat format = ParserTime.format("yyyy-MM-dd HH:mm");
+                java.util.Date value;
+                try { value = format.parse(full); }
+                catch (java.text.ParseException invalid) { if (inferYear) continue; else return null; }
+                if (!inferYear || !value.before(now.getTime())) return format.format(value);
             }
-            int M = calendar.get(Calendar.MONTH)+1;
-            int D = calendar.get(Calendar.DAY_OF_MONTH);
-
-            if(M!=month || D!=day){
-                if(M==2 && D>=29 && !DateTimeHelper.isLeapYear(calendar.get(Calendar.YEAR))){
-                    return null;
-                }
-                if(day==31 && !DateTimeHelper.has31Day(month)){
-                    return null;
-                }
-            }
-        }
-
-        String[] timeParts = time.split(TextPattern.TIME_SEPATOR);
-        if(timeParts==null || timeParts.length!=2){
-            return null;
-        }
-
-        int hour = DateTimeHelper.getIntegerValue(timeParts[0]);
-        int min = DateTimeHelper.getIntegerValue(timeParts[1]);
-        calendar.set(Calendar.HOUR_OF_DAY,hour);
-        calendar.set(Calendar.MINUTE,min);
-        return TextPattern.sDateTimeFormat.format(calendar.getTimeInMillis());
+        } catch (IllegalArgumentException invalid) { return null; }
+        return null;
     }
 
     public static String formatTime(String time) {
-        if (TextUtils.isEmpty(time)) {
-            return null;
-        }
-
-        String[] dateParts = time.split(TextPattern.TIME_SEPATOR);
-        if (dateParts == null || dateParts.length != 2) {
-            return null;
-
-        }
-
-        Calendar calendar = Calendar.getInstance();
-        int hour = DateTimeHelper.getIntegerValue(dateParts[0]);
-        int min = DateTimeHelper.getIntegerValue(dateParts[1]);
-
-        calendar.set(Calendar.HOUR_OF_DAY, hour);
-        calendar.set(Calendar.MINUTE, min);
-
-        return TextPattern.sTimeFormat.format(calendar.getTimeInMillis());
+        if (!validTime(time)) return null;
+        String[] parts = time.split(":");
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
     }
 
     public static String formatWeekTime(String date, String time) {
-        if(TextUtils.isEmpty(date) && TextUtils.isEmpty(time)) return null;
+        if(TextSupport.isEmpty(date) && TextSupport.isEmpty(time)) return null;
 
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
         String[] dateParts = date.split("\\-");
         if(dateParts==null || dateParts.length!=3){
             return null;
@@ -179,138 +122,34 @@ public class DateTimeHelper  implements TextPattern {
         calendar.set(Calendar.HOUR_OF_DAY,hour);
         calendar.set(Calendar.MINUTE,min);
 
-        return TextPattern.sWeekTimeFormat.format(calendar.getTimeInMillis());
+        return ParserTime.format("E HH:mm").format(calendar.getTimeInMillis());
 
 
     }
 
     public static String formatMonthTime(String date, String time) {
-        if(TextUtils.isEmpty(date) && TextUtils.isEmpty(time)) return null;
-
-        Calendar calendar = Calendar.getInstance();
-        int day = DateTimeHelper.getIntegerValue(date);
-
-        calendar.set(Calendar.DAY_OF_MONTH,day);
-
-        String[] timeParts = time.split(TextPattern.TIME_SEPATOR);
-        if(timeParts==null || timeParts.length!=2){
-            return null;
-        }
-
-        int hour = DateTimeHelper.getIntegerValue(timeParts[0]);
-        int min = DateTimeHelper.getIntegerValue(timeParts[1]);
-
-        calendar.set(Calendar.HOUR_OF_DAY,hour);
-        calendar.set(Calendar.MINUTE,min);
-
-        return TextPattern.sMonthTimeFormat.format(calendar.getTimeInMillis());
+        if (TextSupport.isEmpty(date) || TextSupport.isEmpty(time)) return null;
+        int day = getIntegerValue(date);
+        if (day < 1 || day > 31 || !validTime(time)) return null;
+        return String.format(java.util.Locale.ROOT, "%02d %s", day, time);
     }
 
+    private static boolean validTime(String time) {
+        if (time == null || !time.matches("[0-9]{1,2}:[0-9]{1,2}")) return false;
+        String[] parts = time.split(":");
+        return Integer.parseInt(parts[0]) <= 23 && Integer.parseInt(parts[1]) <= 59;
+    }
 
     public static String dateNumberTextToNumber(String dateText) {
-
-        if(TextUtils.isEmpty(dateText)) return null;
-
-        Calendar calendar = Calendar.getInstance();
-
-        dateText = replaceChineseNumberToArbirc(dateText);
-
-        for (int i=0;i<LOCAL_CHINESE_NUMBER_WORD.length;i++){
-            dateText = dateText.replaceAll(String.format("%s%s",LOCAL_CHINESE_NUMBER_WORD[i],WORD_DAY),String.valueOf(i+1));
-            dateText = dateText.replaceAll(String.format("%s%s",LOCAL_CHINESE_NUMBER_WORD[i],WORD_MONTH),String.valueOf(i+1));
-            dateText = dateText.replaceAll(String.format("%s%s",LOCAL_CHINESE_NUMBER_WORD[i],WORD_YEAY),String.valueOf(i+1));
-        }
-        dateText = dateText.replaceAll(WORD_THIS_YEAR,String.valueOf(calendar.get(Calendar.YEAR))+WORD_YEAY);
-        dateText = dateText.replaceAll(WORD_NEXT_YEAR,String.valueOf(calendar.get(Calendar.YEAR)+1)+WORD_YEAY);
-        dateText = dateText.replaceAll(WORD_THIS_MONTH,String.valueOf(calendar.get(Calendar.MONTH)+1)+WORD_MONTH);
-
-        if(TextPattern.REG_EXP_NEXT_MONTH.matcher(dateText).find()) {
-            Matcher matcher = TextPattern.REG_EXP_YEAR_ONLY.matcher(dateText);
-            if(!matcher.find()) {
-                calendar.add(Calendar.MONTH,1);
-                dateText = dateText.replaceAll(WORD_NEXT_MONTH, String.valueOf(calendar.get(Calendar.MONTH) + 1) + WORD_MONTH);
-            }
-        }
-        dateText = dateText.replaceAll(WORD_TODAY,String.valueOf(calendar.get(Calendar.DAY_OF_MONTH))+WORD_DAY);
-
-        Matcher matcher = TextPattern.REG_EXP_DATE_LEVEL_2.matcher(dateText);
-        String resultText = WORD_EMPTY;
-        while (matcher.find()){
-            resultText = matcher.group();
-        }
-
-        if(TextUtils.isEmpty(resultText)) return WORD_EMPTY;
-
-        resultText = resultText.replaceAll(WORD_DAY_ALIAS,WORD_DAY);
-        if(!resultText.endsWith(WORD_DAY)){
-            resultText = resultText.concat(WORD_DAY);
-        }
-
-        String year = DateTimeHelper.readPrevNumberAtFlag(resultText, TextPattern.WORD_YEAY);
-        String month = DateTimeHelper.readPrevNumberAtFlag(resultText, TextPattern.WORD_MONTH);
-        String day = DateTimeHelper.readPrevNumberAtFlag(resultText, TextPattern.WORD_DAY);
-
-        Calendar current = Calendar.getInstance();
-        int YEAR = current.get(Calendar.YEAR);
-
-        Calendar  target = Calendar.getInstance();
-
-        boolean hasYearField = !TextUtils.isEmpty(year);
-
-        if(hasYearField){ //两位数的年份，19年10月25日->2019年10月25日
-            int Y = DateTimeHelper.getIntegerValue(year);
-            if(Y/100==0){
-                Y = (YEAR/1000)*1000+Y;
-            }
-
-            target.set(Calendar.YEAR,Y);
-        }
-        if(!TextUtils.isEmpty(month)){
-            int M = DateTimeHelper.getIntegerValue(month);
-            if(!hasYearField){
-                int currentMonth = target.get(Calendar.MONTH) + 1;
-                if(currentMonth>M){
-                    target.add(Calendar.YEAR,1);
-                }
-            }
-            target.set(Calendar.MONTH,M-1);
-        }
-        if(!TextUtils.isEmpty(day)){
-
-            int sM = target.get(Calendar.MONTH) + 1;
-            int sD = DateTimeHelper.getIntegerValue(day);
-
-            int THIS_DAY = target.get(Calendar.DAY_OF_MONTH);
-            int THIS_YEAR = target.get(Calendar.YEAR);
-
-            if(!hasYearField && sD<THIS_DAY){
-                THIS_YEAR++;
-                target.set(Calendar.YEAR,THIS_YEAR);
-            }
-
-            if(!hasYearField) {
-                if (sM == 2) {
-                    if (sD == 29) {
-                        while (!DateTimeHelper.isLeapYear(THIS_YEAR)) {
-                            THIS_YEAR++;
-                        }
-                        target.set(Calendar.YEAR, THIS_YEAR);
-                    } else if (sD > 29) {
-                        return null;
-                    }
-                } else {
-                    if (sD == 31 && !has31Day(sM)) {
-                        return null;
-                    }
-                }
-            }
-
-            target.set(Calendar.DAY_OF_MONTH,sD);
-        }
-
-        return sDateFormat.format(target.getTime());
+        if (TextSupport.isEmpty(dateText)) return null;
+        try {
+            java.util.List<com.smartian.v2.model.DateTimeNode> nodes = CalendarDateParser.parse(dateText);
+            return nodes.isEmpty() ? null : nodes.get(nodes.size() - 1).resultText;
+        } catch (IllegalArgumentException invalid) { return null; }
     }
     public static String replaceChineseNumberToArbirc(String dateText) {
+        if (dateText == null) return WORD_EMPTY;
+        dateText = dateText.replace("两", "二").replace("〇", "零");
         for (int i = 0; i< TextPattern.CHINESE_WORD_NUMBER.length; i++){
             String ch = TextPattern.CHINESE_WORD_NUMBER[i];
             dateText = dateText.replaceAll(ch,String.valueOf(i));
@@ -323,7 +162,7 @@ public class DateTimeHelper  implements TextPattern {
 
     private static String makeUnitWordToNumber(String message, String unit, int delta) {
 
-        if(TextUtils.isEmpty(message)) {
+        if(TextSupport.isEmpty(message)) {
             return TextPattern.WORD_EMPTY;
         }
         if(!message.contains(unit)) {
@@ -356,26 +195,26 @@ public class DateTimeHelper  implements TextPattern {
         return message;
     }
     public static String getToday() {
-        Calendar today = Calendar.getInstance();
-        return TextPattern.sDateFormat.format(today.getTime());
+        Calendar today = ParserTime.now();
+        return ParserTime.format("yyyy-MM-dd").format(today.getTime());
     }
     public static String getCurrentDateTime() {
-        Calendar today = Calendar.getInstance();
-        return TextPattern.sDateTimeFormat.format(today.getTime());
+        Calendar today = ParserTime.now();
+        return ParserTime.format("yyyy-MM-dd HH:mm").format(today.getTime());
     }
     public static String getTomorrow() {
-        Calendar today = Calendar.getInstance();
+        Calendar today = ParserTime.now();
         today.add(Calendar.DAY_OF_MONTH,1);
-        return TextPattern.sDateFormat.format(today.getTime());
+        return ParserTime.format("yyyy-MM-dd").format(today.getTime());
     }
     public static String getTomorrowTomorrow() {
-        Calendar today = Calendar.getInstance();
+        Calendar today = ParserTime.now();
         today.add(Calendar.DAY_OF_MONTH,2);
-        return TextPattern.sDateFormat.format(today.getTime());
+        return ParserTime.format("yyyy-MM-dd").format(today.getTime());
     }
     public static String readFirstNumber(String textWithNumber) {
 
-        if(TextUtils.isEmpty(textWithNumber)) return WORD_EMPTY;
+        if(TextSupport.isEmpty(textWithNumber)) return WORD_EMPTY;
         StringBuilder sb = new StringBuilder();
         for (int i=0;i<textWithNumber.length();i++){
             char ch = textWithNumber.charAt(i);
@@ -389,9 +228,9 @@ public class DateTimeHelper  implements TextPattern {
     }
     public static String makeWeekToDate(String weekDay) {
 
-        if(TextUtils.isEmpty(weekDay)) return WORD_EMPTY;
+        if(TextSupport.isEmpty(weekDay)) return WORD_EMPTY;
         int dayOfWeek = Integer.parseInt(weekDay);
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
         int weekday = calendar.get(Calendar.DAY_OF_WEEK) - 1;
         if(weekday==0){
             weekday = 7;
@@ -402,10 +241,10 @@ public class DateTimeHelper  implements TextPattern {
         }else{
             calendar.add(Calendar.DAY_OF_WEEK,days+7);
         }
-        return sDateFormat.format(calendar.getTimeInMillis());
+        return ParserTime.format("yyyy-MM-dd").format(calendar.getTimeInMillis());
     }
     public static String timeNumberToNumber(String time) {
-        if(TextUtils.isEmpty(time)) return WORD_EMPTY;
+        if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);
 
         timeText = timeText.replaceAll(TextPattern.WORD_HOUR_POINT,":").replaceAll(TextPattern.WORD_MINUTE,"");
@@ -419,7 +258,7 @@ public class DateTimeHelper  implements TextPattern {
 
     public static String fourPiceTimeNumberToNumber(String time) {
 
-        if(TextUtils.isEmpty(time)) return WORD_EMPTY;
+        if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);
 
         timeText = timeText.replaceAll(TextPattern.WORD_HOUR_POINT,":")
@@ -444,7 +283,7 @@ public class DateTimeHelper  implements TextPattern {
     }
 
     public static String entireTimeNumberToNumber(String time) {
-        if(TextUtils.isEmpty(time)) return WORD_EMPTY;
+        if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);
 
         if(timeText.contains(WordConstant.DOT_HALF_TEXT)) {
@@ -464,8 +303,8 @@ public class DateTimeHelper  implements TextPattern {
     public static int getIntegerValue(String numText) {
 
         try{
-            if(TextUtils.isEmpty(numText)) return 0;
-            if(!TextUtils.isDigitsOnly(numText)) return 0;
+            if(TextSupport.isEmpty(numText)) return 0;
+            if(!TextSupport.isDigitsOnly(numText)) return 0;
             return  Integer.parseInt(numText);
         }catch (Exception e){
             e.printStackTrace();
@@ -503,7 +342,7 @@ public class DateTimeHelper  implements TextPattern {
     }
 
     public static String getCurrentTime( ) {
-        return TextPattern.sTimeFormat.format(System.currentTimeMillis());
+        return ParserTime.format("HH:mm").format(ParserTime.millis());
     }
 
     public static DateTimeNode tryGetYearNode(String sourceText) {
@@ -512,7 +351,7 @@ public class DateTimeHelper  implements TextPattern {
         dateTimeNode.index = -1;
         dateTimeNode.type = DateTimeNode.TYPE_LOCATOR;
 
-        if(TextUtils.isEmpty(sourceText)) {
+        if(TextSupport.isEmpty(sourceText)) {
             return dateTimeNode;
         }
 
@@ -522,7 +361,7 @@ public class DateTimeHelper  implements TextPattern {
                 TextPattern.WORD_NEXT_NEXT_YEAR
         };
 
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
         int YEAR = calendar.get(Calendar.YEAR);
 
         for (int i=0;i<YEAR_MATCHES.length;i++){
@@ -539,7 +378,7 @@ public class DateTimeHelper  implements TextPattern {
         }
 
         Matcher matcher = TextPattern.REG_EXP_YEAR_ONLY.matcher(sourceText);
-        int THIS_YEAR = Calendar.getInstance().get(Calendar.YEAR);
+        int THIS_YEAR = ParserTime.now().get(Calendar.YEAR);
 
         while (matcher.find()){
             String group = matcher.group();

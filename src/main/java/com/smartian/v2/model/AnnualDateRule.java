@@ -1,0 +1,75 @@
+package com.smartian.v2.model;
+
+import com.smartian.v2.utils.LunarCalendarUtils;
+import com.smartian.v2.utils.ParserTime;
+import com.smartian.v2.utils.SolarTermCalendar;
+import java.io.Serializable;
+import java.util.Calendar;
+
+/** Persist this rule with the alarm; the Gregorian month/day can change each year. */
+public class AnnualDateRule implements Serializable {
+    public static final int SOLAR = 1, LUNAR = 2, WEEKDAY = 3, SOLAR_TERM = 4;
+    public int kind;
+    public int month;
+    public int day;
+    public int term;
+    public int offsetDays;
+    /** Zero means infer the next occurrence. For lunar rules this is a lunar year. */
+    public int explicitYear;
+    /** First selected event year, used as the anchor for every N years. */
+    public int anchorYear;
+
+    public Calendar dateInYear(int year) {
+        Calendar date = ParserTime.now();
+        date.clear();
+        date.setLenient(false);
+        switch (kind) {
+            case SOLAR_TERM:
+                date.set(year, term / 2, SolarTermCalendar.dayOfMonth(year, term));
+                break;
+            case LUNAR:
+                LunarCalendarUtils.Solar solar = LunarCalendarUtils.lunarToSolar(year, month, day, false);
+                date.set(solar.solarYear, solar.solarMonth - 1, solar.solarDay);
+                break;
+            case WEEKDAY:
+                date.set(year, month - 1, 1);
+                int delta = (Calendar.SUNDAY - date.get(Calendar.DAY_OF_WEEK) + 7) % 7;
+                date.add(Calendar.DAY_OF_MONTH, delta + (day - 1) * 7);
+                break;
+            default:
+                date.set(year, month - 1, day);
+        }
+        date.getTimeInMillis();
+        date.add(Calendar.DAY_OF_MONTH, offsetDays);
+        return date;
+    }
+
+    public Calendar next(Calendar reference, String time, int intervalYears, boolean repeating) {
+        String[] parts = time.split(":");
+        if (parts.length != 2) throw new IllegalArgumentException("Invalid alarm time: " + time);
+        int hour = Integer.parseInt(parts[0]), minute = Integer.parseInt(parts[1]);
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
+            throw new IllegalArgumentException("Invalid alarm time: " + time);
+        Calendar lowerBound = (Calendar) reference.clone();
+        lowerBound.set(Calendar.SECOND, 0);
+        lowerBound.set(Calendar.MILLISECOND, 0);
+        int fixedYear = !repeating ? (explicitYear > 0 ? explicitYear : anchorYear) : 0;
+        int start = fixedYear > 0 ? fixedYear
+                : reference.get(Calendar.YEAR) - Math.abs(offsetDays) / 365 - 2;
+        if (repeating && anchorYear > 0) start = Math.max(start, anchorYear);
+        int end = fixedYear > 0 ? fixedYear : 2100;
+        for (int year = Math.max(1901, start); year <= end; year++) {
+            if (repeating && anchorYear > 0 && (year - anchorYear) % Math.max(1, intervalYears) != 0) continue;
+            Calendar date;
+            try { date = dateInYear(year); }
+            catch (IllegalArgumentException unsupported) { continue; }
+            date.set(Calendar.HOUR_OF_DAY, hour);
+            date.set(Calendar.MINUTE, minute);
+            if (!date.before(lowerBound)) {
+                if (anchorYear == 0) anchorYear = year;
+                return date;
+            }
+        }
+        throw new IllegalArgumentException("Alarm is past or outside supported calendar years (1901-2100)");
+    }
+}

@@ -1,6 +1,8 @@
 package com.smartian.v2.filters.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 
 import com.smartian.v2.AbstractTextParser;
@@ -44,7 +46,7 @@ public class LunnarDateInterceptor implements IDateTimeNodeInterceptor {
     }
 
     private void lunarToSolarDateTimeCompute(List<DateTimeNode> dateTimeNodes, String sourceText, Matcher matcher) {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
         int YEAR = calendar.get(Calendar.YEAR);
         int MONTH = calendar.get(Calendar.MONTH)+1;
 
@@ -145,7 +147,7 @@ public class LunnarDateInterceptor implements IDateTimeNodeInterceptor {
                 }
             }
 
-            if(!shouldHandleWidthSolar && !TextUtils.isEmpty(locatorText)){
+            if(!shouldHandleWidthSolar && !TextSupport.isEmpty(locatorText)){
                 if(day>=30){
                     day = 29;
                 }
@@ -172,7 +174,7 @@ public class LunnarDateInterceptor implements IDateTimeNodeInterceptor {
             dateNode.locatorText = locatorText;
             dateNode.text = groupText;
             dateNode.type = DateTimeNode.TYPE_DATE;
-            dateNode.resultText = TextPattern.sDateFormat.format(calendar.getTimeInMillis());
+            dateNode.resultText = ParserTime.format("yyyy-MM-dd").format(calendar.getTimeInMillis());
 
             DateTimeNode timeNode = DateTimeHelper.findBestDateNode(dateTimeNodes, DateTimeNode.TYPE_TIME);
             if(timeNode==null){
@@ -198,7 +200,7 @@ public class LunnarDateInterceptor implements IDateTimeNodeInterceptor {
     }
 
     private Calendar getSloarCalendar(int year, int month, int lunarDay) {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = ParserTime.now();
 
         int m = month - 1;
         int d = lunarDay;

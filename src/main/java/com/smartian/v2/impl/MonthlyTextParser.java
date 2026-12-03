@@ -1,6 +1,8 @@
 package com.smartian.v2.impl;
 
-import android.text.TextUtils;
+import com.smartian.v2.utils.ParserTime;
+
+import com.smartian.v2.utils.TextSupport;
 
 import com.smartian.v2.AbstractTextParser;
 import com.smartian.v2.OpLog;
@@ -43,7 +45,7 @@ public class MonthlyTextParser extends AbstractTextParser {
         if(dateNode==null || timeNode==null){
             return null;
         }
-        if(TextUtils.isEmpty(dateNode.resultText) || TextUtils.isEmpty(timeNode.resultText)){
+        if(TextSupport.isEmpty(dateNode.resultText) || TextSupport.isEmpty(timeNode.resultText)){
             return null;
         }
 
@@ -55,7 +57,7 @@ public class MonthlyTextParser extends AbstractTextParser {
         String date = dateNode.resultText;
         String time = timeNode.resultText;
         String dateTime = DateTimeHelper.formatMonthTime(date,time);
-        if(TextUtils.isEmpty(dateTime)) return null;
+        if(TextSupport.isEmpty(dateTime)) return null;
 
         ScheduleTaskBean scheduleTaskBean = new ScheduleTaskBean();
         scheduleTaskBean.setFraquent(mFrequent);
@@ -85,7 +87,7 @@ public class MonthlyTextParser extends AbstractTextParser {
 
         List<DateTimeNode> dateTimeNodes = new ArrayList<>();
         String sourceText = getSourceText();
-        if(TextUtils.isEmpty(sourceText)) return dateTimeNodes;
+        if(TextSupport.isEmpty(sourceText)) return dateTimeNodes;
         mFrequent = parseFrequent();
         if(mFrequent<0) return dateTimeNodes;
 
@@ -93,7 +95,7 @@ public class MonthlyTextParser extends AbstractTextParser {
         List<DateTimeNode> timeNodes = getParseTime();
 
         if(dateNodes.size()==0){
-            int day = Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
+            int day = ParserTime.now().get(Calendar.DAY_OF_MONTH);
 
             DateTimeNode timeNode = new DateTimeNode();
             timeNode.text = "";
@@ -126,46 +128,16 @@ public class MonthlyTextParser extends AbstractTextParser {
     @Override
     public List<DateTimeNode> getParseDate() {
         List<DateTimeNode> dtns = new ArrayList<>();
-        String pattern = getRepeatText() + "\\w{1,3}(日|号)?";
-        String sourceText = getSourceText();
-        Matcher matcher = Pattern.compile(pattern).matcher(sourceText);
-
-        while (matcher.find()){
-            String group = matcher.group();
-            String[] parts = group.split(TextPattern.WORD_MONTH);
-
-            if(parts==null || parts.length<2){
-                continue;
-            }
-            String  dayPart = parts[1];
-
-            if(TextUtils.isEmpty(group)) continue;
-            String number = DateTimeHelper.readFirstNumber(dayPart);
-            if(TextUtils.isEmpty(number) || !TextUtils.isDigitsOnly(number)) continue;
-
-            int integerValue = DateTimeHelper.getIntegerValue(number);
-            if(integerValue>31 || integerValue<=0) continue;
-
-            int length = String.valueOf(integerValue).length();
-            if(dayPart.length()>length){
-                char ch = dayPart.charAt(length);
-                String chWord = String.valueOf(ch);
-
-                if(!TextPattern.WORD_DAY.equals(chWord) && !TextPattern.WORD_DAY_ALIAS.equals(chWord)){
-                    dayPart = String.valueOf(integerValue);
-                }
-            }
-
-            DateTimeNode dateTimeNode = new DateTimeNode();
-            String resultText = String.format("%s",integerValue);
-            dateTimeNode.text = dayPart;
-            dateTimeNode.index = matcher.start();
-            dateTimeNode.resultText = resultText;
-
-            dtns.add(dateTimeNode);
-
-            break;
-
+        String pattern = Pattern.quote(getRepeatText()) + "([零〇一二两三四五六七八九十0-9]+)(日|号)?";
+        Matcher matcher = Pattern.compile(pattern).matcher(getSourceText());
+        if (matcher.find()) {
+            int day = Integer.parseInt(DateTimeHelper.replaceChineseNumberToArbirc(matcher.group(1)));
+            if (day < 1 || day > 31) throw new IllegalArgumentException("Invalid monthly day");
+            DateTimeNode node = new DateTimeNode();
+            node.text = matcher.group(1) + (matcher.group(2) == null ? "" : matcher.group(2));
+            node.index = matcher.start(1);
+            node.resultText = String.valueOf(day);
+            dtns.add(node);
         }
         return dtns;
     }
@@ -173,7 +145,7 @@ public class MonthlyTextParser extends AbstractTextParser {
     @Override
     public int parseFrequent() {
         String repeatText = getRepeatText();
-        if(TextUtils.isEmpty(repeatText)) return -1;
+        if(TextSupport.isEmpty(repeatText)) return -1;
 
         if(repeatText.contains(TextPattern.WORD_6_MONTH_IN_YEAR_ALIAS)){
             return 6;
