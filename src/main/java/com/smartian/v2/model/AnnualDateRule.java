@@ -45,6 +45,8 @@ public class AnnualDateRule implements Serializable {
     }
 
     public Calendar next(Calendar reference, String time, int intervalYears, boolean repeating) {
+        if (repeating && (intervalYears < 1 || intervalYears > 10000))
+            throw new IllegalArgumentException("Invalid repeat interval");
         String[] parts = time.split(":");
         if (parts.length != 2) throw new IllegalArgumentException("Invalid alarm time: " + time);
         int hour = Integer.parseInt(parts[0]), minute = Integer.parseInt(parts[1]);
@@ -57,8 +59,9 @@ public class AnnualDateRule implements Serializable {
         int start = fixedYear > 0 ? fixedYear
                 : reference.get(Calendar.YEAR) - Math.abs(offsetDays) / 365 - 2;
         if (repeating && anchorYear > 0) start = Math.max(start, anchorYear);
-        int end = fixedYear > 0 ? fixedYear : 2100;
-        for (int year = Math.max(1901, start); year <= end; year++) {
+        boolean tableBased = kind == SOLAR_TERM || kind == LUNAR;
+        int end = fixedYear > 0 ? fixedYear : tableBased ? 2100 : reference.get(Calendar.YEAR) + 800;
+        for (int year = Math.max(tableBased ? 1901 : 1, start); year <= end; year++) {
             if (repeating && anchorYear > 0 && (year - anchorYear) % Math.max(1, intervalYears) != 0) continue;
             Calendar date;
             try { date = dateInYear(year); }
@@ -70,6 +73,6 @@ public class AnnualDateRule implements Serializable {
                 return date;
             }
         }
-        throw new IllegalArgumentException("Alarm is past or outside supported calendar years (1901-2100)");
+        throw new IllegalArgumentException("Alarm is past or outside supported calendar years");
     }
 }

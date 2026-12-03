@@ -567,10 +567,8 @@ public abstract class AbstractTextParser {
         }
         String number = DateTimeHelper.readFirstNumber(replaceText);
         int integerValue = DateTimeHelper.getIntegerValue(number);
-        if (integerValue == 0) {
-            integerValue = 1;
-        }
-        return integerValue;
+        if (TextSupport.isEmpty(number)) return 1;
+        return integerValue > 0 ? integerValue : -1;
     }
 
 

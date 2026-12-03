@@ -56,6 +56,33 @@ public final class CalendarRegressionTest {
         ScheduleTaskBean restored = (ScheduleTaskBean) new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();
         later(restored, "2027-01-01 08:00", "2027-08-31 09:00");
 
+        equal(Constants.REPEAT_CUSTOM, DateTimeResultFilter.getScheduleTaskRepeatType(daily));
+        equal(Constants.REPEAT_EVERY_TWO_WEEKS, DateTimeResultFilter.getScheduleTaskRepeatType(weekly));
+        equal(Constants.REPEAT_CUSTOM, DateTimeResultFilter.getScheduleTaskRepeatType(monthly));
+        alarm("2028-06-01 09:00", "每两年6月1日上午九点提醒我", "2026-07-01 10:30");
+        alarm("2028-04-04 09:00", "每两年清明上午九点提醒我", "2026-05-01 10:30");
+        alarm(null, "每0天上午九点提醒我", "2026-12-03 10:30");
+        alarm(null, "每0年清明上午九点提醒我", "2026-12-03 10:30");
+        alarm("2104-02-29 09:00", "每年2月29日上午九点提醒我", "2099-03-01 10:30");
+        alarm("2104-02-29 09:00", "2月29日上午九点提醒我", "2099-03-01 10:30");
+        // A java.time oracle checks all monthly days across leap years and missing dates.
+        for (int day = 1; day <= 31; day++) {
+            ScheduleTaskBean task = AlarmParser.parse("每月" + day + "号上午九点提醒我", at("2026-01-01 08:00"));
+            for (int offset = 0; offset < 36; offset++) {
+                java.time.LocalDateTime reference = java.time.LocalDateTime.of(2026, 1, 1, 10, 30).plusMonths(offset);
+                java.time.YearMonth period = java.time.YearMonth.from(reference);
+                java.time.LocalDateTime expected = null;
+                while (expected == null) {
+                    if (day <= period.lengthOfMonth()) {
+                        java.time.LocalDateTime candidate = period.atDay(day).atTime(9, 0);
+                        if (!candidate.isBefore(reference)) expected = candidate;
+                    }
+                    period = period.plusMonths(1);
+                }
+                java.time.format.DateTimeFormatter output = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+                later(task, output.format(reference), output.format(expected));
+            }
+        }
         // Invalid legacy result fields must fail, rather than becoming January 1970 or today's alarm.
         ScheduleTaskBean invalid = new ScheduleTaskBean();
         invalid.setRepeatType(TextPattern.REPEAT_MONTHLY); invalid.setFraquent(1);

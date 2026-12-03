@@ -65,7 +65,8 @@ public class YearlyTextParser extends AbstractTextParser {
         String dateTime;
         if (dateNode.annualRule != null) {
             try {
-                if (dateNode.annualRule.explicitYear > 0) dateNode.annualRule.anchorYear = dateNode.annualRule.explicitYear;
+                dateNode.annualRule.anchorYear = dateNode.annualRule.explicitYear > 0
+                        ? dateNode.annualRule.explicitYear : ParserTime.now().get(Calendar.YEAR);
                 Calendar next = dateNode.annualRule.next(ParserTime.now(), time, mFrequent, true);
                 dateTime = ParserTime.format("yyyy-MM-dd HH:mm").format(next.getTime());
                 dateNode.resultText = ParserTime.format("yyyy-MM-dd").format(next.getTime());
