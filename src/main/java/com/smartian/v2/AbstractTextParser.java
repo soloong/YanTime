@@ -24,6 +24,7 @@ public abstract class AbstractTextParser {
 
     private static final String QUANTITY_NUMBER = "[零〇一二两俩仨三四五六七八九十百千万0-9]+";
     private static final Pattern ABSOLUTE_CLOCK = Pattern.compile("(" + QUANTITY_NUMBER + ")点(?:过)?(" + QUANTITY_NUMBER + ")?(分|刻)?");
+    private static final Pattern REMINDER_REQUEST = Pattern.compile("提醒(?:我)?|叫我|通知我");
     private static final Pattern UNSUPPORTED_QUANTITY = Pattern.compile("(?:(?:负|-)(?:" + QUANTITY_NUMBER
             + ")|" + QUANTITY_NUMBER + "[点.]" + QUANTITY_NUMBER + ")个?(?:小时|分钟|秒|天|日|周|星期|礼拜|个月|月|刻)[之以]?后");
     private static final class OffsetRule {
@@ -198,7 +199,32 @@ public abstract class AbstractTextParser {
 
             dateTimeNodes.add(dateTimeNode);
         }
+        matcher = TextPattern.REG_EXP_PAST_DAY.matcher(sourceText);
+        while (matcher.find()) {
+            if (pastDayInSubject(sourceText, matcher.start(), dateTimeNodes)) continue;
+            String text = matcher.group();
+            Calendar past = ParserTime.now();
+            past.add(Calendar.DAY_OF_MONTH, text.startsWith("大前") ? -3 : text.startsWith("前") ? -2 : -1);
+            DateTimeNode node = new DateTimeNode();
+            node.text = text;
+            node.index = matcher.start();
+            node.resultText = ParserTime.format("yyyy-MM-dd").format(past.getTime());
+            dateTimeNodes.add(node);
+        }
         return dateTimeNodes;
+    }
+
+    /** Keep historical subject context after an already established reminder time. */
+    private static boolean pastDayInSubject(String source, int index, List<DateTimeNode> dates) {
+        Matcher request = REMINDER_REQUEST.matcher(source);
+        if (!request.find() || request.end() >= index) return false;
+        String subjectPrefix = source.substring(request.end(), index).trim();
+        if (subjectPrefix.isEmpty() || subjectPrefix.equals("在") || subjectPrefix.equals("到")) return false;
+        for (DateTimeNode date : dates) if (date.index < index) return true;
+        Matcher clock = ABSOLUTE_CLOCK.matcher(source);
+        Matcher colonClock = TextPattern.REG_EXP_TIME.matcher(source);
+        return (clock.find() && clock.start() < request.start())
+                || (colonClock.find() && colonClock.start() < request.start());
     }
 
 

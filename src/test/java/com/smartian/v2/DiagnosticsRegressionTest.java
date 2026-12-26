@@ -34,6 +34,11 @@ public final class DiagnosticsRegressionTest {
         failure(ErrorCode.INVALID_TIME, "每年25点提醒我");
         failure(ErrorCode.PAST_TIME, "今年清明上午九点提醒我");
         failure(ErrorCode.PAST_TIME, "今天上午九点提醒我");
+        for (String past : new String[] {"昨天", "昨日", "昨晚", "前天", "前日", "大前天"}) {
+            failure(ErrorCode.PAST_TIME, past + "开会，提前半小时提醒我");
+            failure(ErrorCode.PAST_TIME, past + "下午三点开会，提前半小时提醒我");
+            failure(ErrorCode.PAST_TIME, past + "下午三点提醒我开会");
+        }
         failure(ErrorCode.CALENDAR_OUT_OF_RANGE, "2101年清明上午九点提醒我");
         failure(ErrorCode.INVALID_REPEAT, "每0天上午九点提醒我");
         failure(ErrorCode.NO_FUTURE_OCCURRENCE, "每四年2月29日上午九点提醒我");

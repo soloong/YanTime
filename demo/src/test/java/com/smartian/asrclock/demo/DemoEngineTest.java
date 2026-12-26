@@ -5,6 +5,15 @@ import java.util.Calendar;
 import static org.junit.Assert.*;
 
 public class DemoEngineTest {
+    @Test public void pastEventDoesNotBecomeTodaysReminder() {
+        for (String source : new String[] {"昨天开会，提前半小时提醒我", "昨天下午三点开会，提前半小时提醒我"}) {
+            DemoEngine.Run run = DemoEngine.parse(source, DemoEngine.reference("2026-12-26 11:42", "Asia/Shanghai"));
+            assertEquals(com.smartian.v2.AlarmParseResult.ErrorCode.PAST_TIME, run.parsed.getErrorCode());
+            assertNull(run.parsed.getTask());
+            assertNull(run.parsed.getNextTriggerTime());
+            assertTrue(run.upcoming.isEmpty());
+        }
+    }
     @Test public void tomorrowUsesDecember26Reference() {
         DemoEngine.Run run = DemoEngine.parse("明天下午三点开会，提前半小时提醒我", DemoEngine.reference("2026-12-26 11:00", "Asia/Shanghai"));
         assertEquals("2026-12-27 15:00", run.parsed.getEventTime());

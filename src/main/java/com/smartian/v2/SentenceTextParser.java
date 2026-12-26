@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
 final class SentenceTextParser extends AbstractTextParser {
     private static final String NUMBER = "[零〇一二两俩仨三四五六七八九十百千万0-9]+";
     private static final Pattern REQUEST = Pattern.compile("提醒(?:我)?|叫我|通知我");
-    private static final String REPLACEMENT = "(?=\\s*(?:" + NUMBER + "|今天|明天|后天|今年|明年|后年|本月|下个?月|下下个?月|周|星期|礼拜|上午|下午|晚上|凌晨|中午|早上|" + solarTerms() + "|春节|元旦|中秋节|端午节|国庆节|劳动节))";
+    private static final String REPLACEMENT = "(?=\\s*(?:" + NUMBER + "|" + TextPattern.REG_EXP_PAST_DAY.pattern()
+            + "|今天|明天|后天|今年|明年|后年|本月|下个?月|下下个?月|周|星期|礼拜|上午|下午|晚上|凌晨|中午|早上|" + solarTerms() + "|春节|元旦|中秋节|端午节|国庆节|劳动节))";
     private static final String CHANGE = "不对|(?:改成|改为|换成|而是)" + REPLACEMENT;
     private static final Pattern CORRECTION = Pattern.compile(CHANGE);
     private static final Pattern ADVANCE_INTENT = Pattern.compile("提前\\s*(?:负|-|半|" + NUMBER + ")");

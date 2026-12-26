@@ -58,6 +58,7 @@ public interface TextPattern {
     Pattern REG_EXP_YEAR_ONLY = Pattern.compile("\\d{2,4}年");
 
     Pattern REG_EXP_TODAY = Pattern.compile("今(日|晚|天|早)");
+    Pattern REG_EXP_PAST_DAY = Pattern.compile("大前[天日]|前[天日]|昨[天日晚早夜]");
     Pattern REG_EXP_TOMORROW = Pattern.compile("明(日|晚|天|早)");
     Pattern REG_EXP_TOMORROW_TOMORROW = Pattern.compile("后(日|晚|天|早)");
 
