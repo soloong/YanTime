@@ -6,7 +6,7 @@
 
 **Runs on Android and Java backends.** Use the AAR for Android or the standalone JAR for Java 8+ services, desktop apps and CLI tools. Both builds share the same parsing rules.
 
-YanTime parses expressions such as “明天下午三点开会，提前半小时提醒我” (meeting tomorrow at 3 PM; remind me 30 minutes earlier) into event times, reminder times, subjects, and recurrence rules. It uses rules, runs offline, and requires no model or API key. Evolved from AsrClockParser, it retains the original Java packages and compatibility entry points.
+YanTime parses expressions such as “明天下午三点开会，提前半小时提醒我” (meeting tomorrow at 3 PM; remind me 30 minutes earlier) into event times, reminder times, subjects, and recurrence rules. Local rules and calendar calculations deliver **fast, offline parsing without a model or API key**. Evolved from AsrClockParser, it retains the original Java packages and compatibility entry points.
 
 - Repository: [soloong/YanTime](https://github.com/soloong/YanTime)
 - Feedback: [Issues](https://github.com/soloong/YanTime/issues)
@@ -36,6 +36,7 @@ YanTime parses expressions such as “明天下午三点开会，提前半小时
 
 ## Features
 
+- **Low latency:** direct local rule and date calculations, approximately 45.2 μs per sentence in the local warmed mixed-input benchmark.
 - **Future-oriented inference:** find the next eligible occurrence when a year or date is omitted; honor explicitly specified years.
 - **Solar terms and holidays:** built-in dates for all 24 solar terms from 1901 through 2100, lunar holidays, Mother's Day, Father's Day, and more.
 - **Recurrence:** daily, weekly, monthly, yearly, and interval rules; skip nonexistent dates such as the 31st or February 29.
@@ -58,56 +59,58 @@ With **2026-12-26 11:46 in Asia/Shanghai** as the reference, “元旦下午三�
 
 ![YanTime Demo result: event time, reminder time, reference, and assumptions](images/yantime-demo-result.png)
 
-The result screen shows the next reminder, event time, subject, recurrence, reference, timezone, elapsed time, and assumptions. Results can be copied or inspected as structured data. These screenshots come from different interactions and are not a paired input/output example. They retain the demo's earlier branding; the project is now YanTime. The displayed elapsed time is one device observation, not a general performance guarantee.
+The result screen shows the next reminder, event time, subject, recurrence, reference, timezone, elapsed time, and assumptions. Results can be copied or inspected as structured data. The event shown is at **2027-02-05 15:00**, with a reminder 30 minutes earlier at **14:30**.
+
+The input and result screens show different examples.
 
 ## Why YanTime
 
+### Fast responses from one local call
+
+YanTime executes rules, calendar conversions, and date calculations directly. There are no model weights to load, inference steps to run, or network round trips to wait for. Short commands become structured results quickly, making it a good fit for voice-command processing, alarm setup, and on-device reminders.
+
+A warmed Java 11 benchmark on this machine measured approximately **45.2 μs per full sentence (0.045 ms)** and **0.23 μs per Chinese-number conversion** on the mixed short-input corpus. [Raw results and methodology](benchmarks/local-jvm-2026-12-26.txt) are included for reproduction.
+
+### Lightweight deployment without a model service
+
+Use the AAR on Android or the standalone JAR on Java backends, with the same parsing core. No model download, API key, inference service, or per-parse token charge is required.
+
+Parsing is entirely offline: input text does not need to leave the device. The demo obtains speech input from the device's recognition service, then parses the text locally with YanTime.
+
 ### Built for the next eligible reminder
 
-Extracting a date is only part of creating a reminder. The application must also resolve the year, invalid dates, past times, and recurrence anchors. YanTime includes these policies in parsing:
+Recognizing a time is only the first step. An application also needs to resolve years, validate dates, reject past reminders, and calculate subsequent occurrences. YanTime handles these as part of parsing:
 
-- For an unspecified-year Qingming reminder, calculate the date and clock time together, then advance to another year if the complete reminder has passed.
-- Preserve an explicitly requested year. A past “今年清明” fails instead of silently becoming next year.
-- Skip months without a 31st while retaining the recurrence anchor and interval.
-- Bind an advance offset to the event and preserve that relationship for future occurrences.
+- Combine Qingming's date and clock time, advancing to another year when this year's occurrence has passed.
+- Honor an explicit year and return an error when its reminder is already past.
+- Skip months without a 31st while preserving the recurrence anchor and interval.
+- Bind advance offsets to events and preserve them in recurrence rules.
 
-### Local execution and straightforward deployment
+### Explainable results and maintainable rules
 
-Parsing does not call a remote model, download weights, require an API key, or depend on an inference service. It returns structured results locally, without model-service per-request or token charges. Device computation and integration and maintenance still have costs.
-
-The parser itself does not upload input. Application logs, analytics SDKs, cloud backups, and the demo's system speech-recognition service have their own data-handling behavior.
-
-### Inspectable rules and reproducible issues
-
-With the same version, input, reference, timezone, and runtime configuration, rule execution is straightforward to reproduce and regression-test. Failures distinguish invalid dates, past times, multiple reminders, and missing context. Successful results report defaults, inherited context, corrections, and advance offsets actually used.
-
-Rules can still contain bugs and coverage gaps. YanTime provides an inspectable path to diagnosing and fixing behavior; it does not promise to understand every Chinese sentence.
+Typed Java results include event times, reminder times, recurrence rules, error codes, and assumptions. Defaults, inherited dates, corrections, and advance offsets are traceable. Fixed input, reference, and timezone make results reproducible for acceptance checks and regression testing.
 
 ## YanTime vs model-based approaches
 
-“Models” include both specialized temporal extraction models and general-purpose LLMs, which have different capabilities, footprints, and deployment costs. This is an engineering comparison, not a benchmark against a particular model.
+**For short Chinese alarm and reminder expressions, YanTime offers low latency, lightweight deployment, and explicit calendar calculations.** It produces usable times and recurrence rules without invoking a general-purpose LLM.
 
-| Dimension | YanTime | Model-based approach |
+| Dimension | YanTime | General-purpose LLM time parsing |
 | --- | --- | --- |
-| Execution | Local Java rules, calendar data, and date calculations | Local inference or a cloud API, depending on deployment |
-| Dependencies | Android AAR or standalone Java JAR, no weights or inference service | May require weights, a runtime, or API credentials |
-| Offline use and privacy | Parsing stays offline and text can remain on the device | Local models can also run offline; cloud use needs clear data-handling arrangements |
-| Reproducibility | Fixed rules and references facilitate replay and diagnosis | Depends on model version, inference settings, and backend; some systems support fixed or constrained output |
-| Language coverage | Implemented Chinese time and reminder rules | With suitable training coverage, better suited to open-ended wording and complex context |
-| Calendars and recurrence | Explicit solar-term, lunar, anchor, and offset rules | Can extract intent; production systems still benefit from calendar and scheduling code for calculation and validation |
-| Output structure | Typed Java results, error codes, and rule objects | Labels, structured output, or JSON are possible; business semantics still require validation |
-| Explanations | Reports rules and defaults actually used | A natural-language explanation need not match the computation; verify the underlying fields |
-| Extension | Rules, interceptors, data updates, and regression cases | Training, fine-tuning, prompts, retrieval, or tool use, depending on the system |
-| Cost sources | Local computation, integration, and rule maintenance | Inference, service calls, deployment, and model maintenance, depending on the system |
-| Performance and accuracy | Measure on target inputs and devices | Measure using the same corpus, hardware, and acceptance criteria |
+| Response path | Direct local rule matching and date calculation | Model inference; cloud calls also add network and service-queue latency |
+| Parsing overhead | Approximately 45.2 μs per sentence in the local warmed short-input benchmark | Depends on model size, input/output length, hardware, and deployment |
+| Cold start | No model weights to load | Local deployment loads weights; cloud use depends on service availability |
+| Deployment | Android AAR / Java JAR, no inference runtime | Local weights and inference runtime, or a remote API |
+| Offline use and privacy | Fully offline; text stays local | Local models can run offline; cloud models require requests |
+| Per-call fees | No model API / token charges | Self-hosted inference resources or cloud API charges |
+| Calendars | Built-in solar terms, lunar dates, validity checks, and future inference | Usually paired with calendar tools or application code to validate calculations |
+| Recurring reminders | Preserved anchors, invalid-date skipping, and advance offsets | Needs an output schema and subsequent-occurrence calculation |
+| Output | Typed tasks, times, rules, and error codes | Text or structured output that must map to application objects |
+| Debugging and maintenance | Replay rules, inputs, and references; add regression cases | Manage model versions, prompts, tools, and output validation |
+| Language scope | Focused Chinese time and reminder expressions | Better suited to open-ended language, multiple languages, and multi-turn context |
 
-**Start with YanTime for:** Chinese alarms, offline reminders, on-device interaction, bounded business vocabularies, and applications that must explain date inference and preserve recurrence rules over time.
+**Choosing an approach:** use YanTime directly for Chinese alarms, scheduled reminders, offline devices, and Java backend time parsing. When a product also needs open-ended conversation, let a model handle conversational understanding and YanTime handle dates, calendars, and recurrence calculations. The library works independently without a model dependency.
 
-**Consider a model for:** multi-turn conversation, cross-sentence people/event relationships, open-domain wording, multilingual understanding, and intentions outside the implemented rules. A specialized extraction model may also be lightweight; compare against your actual corpus.
-
-**Hybrid designs are possible, but no model fallback is built in:** parse with rules first. For genuinely missing language understanding, use a model to propose intent or ask the user for clarification, then validate with explicit date, calendar, and recurrence calculations. Handle definite failures such as `PAST_TIME` and `INVALID_DATE` according to application policy rather than rewriting every failure into success. Do not schedule an unchecked model output directly.
-
-No shared-corpus YanTime/model evaluation is included, so this project makes no claim of superior accuracy or a particular speedup over models.
+This comparison focuses on general-purpose LLMs. Specialized small temporal-extraction models have different deployment and performance characteristics and can be evaluated separately for your product.
 
 ## Parsing flow
 
@@ -135,6 +138,8 @@ All examples below use **2026-12-26 10:30 in Asia/Shanghai** as the reference. O
 | 每月31号上午九点提醒我 | First: 2026-12-31 09:00; skip months without a 31st |
 | 清明上午九点提醒我 | 2027-04-05 09:00 |
 | 今年清明上午九点提醒我 | Fail with `PAST_TIME`; do not silently change the year |
+| 昨天开会，提前半小时提醒我 | Fail with `PAST_TIME`; do not treat the past date as a subject and infer today |
+| 明天九点提醒我整理昨天开会的纪要 | 2026-12-27 09:00; yesterday remains part of the task content |
 | 明天九点，不对，改成十点提醒我 | 2026-12-27 10:00 |
 
 ## Getting started
@@ -398,18 +403,24 @@ See [parsing semantics and implementation notes](docs/parser-semantics.md) for m
 
 ## Performance and evaluation
 
-The repository retains [raw local JVM benchmark results](benchmarks/local-jvm-2026-12-03.txt): Java 11.0.28, macOS, a 256 MB heap, four warm-up rounds and nine measured rounds, comparing rule optimizations on a small mixed corpus.
+### Measured locally: approximately 45 μs per warmed short sentence
 
-| Measurement | Before | After |
-| --- | ---: | ---: |
-| Chinese number conversion, median time per case | 176.2 μs | 0.27 μs |
-| Full alarm parsing, median time per case | 68.5 μs | 63.4 μs |
+These results were produced by running `bash scripts/benchmark-jvm.sh` against the current code. [Raw measurement record](benchmarks/local-jvm-2026-12-26.txt).
 
-These are local microbenchmarks, not Android end-to-end latency measurements. They exclude speech recognition, networking, and system scheduling, and are not model comparisons. JIT, GC, cold starts, hardware, input length, and rule paths affect results. The number-conversion speedup does not represent the full-parser speedup.
+| Measurement | Per-case time, median of 9 rounds |
+| --- | ---: |
+| Chinese number conversion | 0.23 μs |
+| Full alarm parsing | 45.2 μs (0.045 ms) |
 
-The core regression script currently reports 38,601 checks. Demo JVM coverage includes eight test methods and validation of 12 built-in examples. Check counts are not counts of independent natural-language sentences or accuracy scores. Device UI smoke tests and real touch testing are separate activities.
+Environment: Java 11.0.28, macOS, a 256 MB heap. Each corpus contains six cases, with four warm-up rounds and nine measured rounds, each repeated 80 times. Each round's total time is averaged per case before taking the median across nine rounds. Inputs cover ordinary times, solar terms, monthly 31st rules, intervals, advance reminders, and corrections.
 
-To compare rules and models, use the same corpus and evaluate event time, reminder time, timezone, recurrence, failure types, repeated recurrence queries, warm/cold latency, memory, and deployment cost. Build a separate test set representative of your application and distinguish unsupported inputs from incorrect acceptance.
+The measurement covers the warmed JVM parser, excluding speech recognition, Android UI, system scheduling, and model inference. The Android timings in the screenshots use a different platform and measurement setup. Measure application latency on the target device and inputs.
+
+Historical optimization results are in the [2026-12-03 benchmark](benchmarks/local-jvm-2026-12-03.txt), with implementation details in the [parsing and performance notes](docs/parser-semantics.md).
+
+### Regression coverage
+
+The core regression script passes 38,718 checks covering calendars, future inference, invalid dates, recurrence, clause relationships, corrections, Chinese numbers, and past events. Demo JVM coverage includes nine test methods and validation of 12 built-in examples. Calendar and boundary coverage includes programmatic checks; device UI smoke tests and touch acceptance are separate.
 
 ## Repository layout
 

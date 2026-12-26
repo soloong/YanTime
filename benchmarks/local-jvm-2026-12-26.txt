@@ -1,0 +1,15 @@
+YanTime local JVM benchmark, 2026-12-26
+Command: bash scripts/benchmark-jvm.sh
+Runtime: Java 11.0.28, macOS; heap: -Xms256m -Xmx256m.
+Protocol: 4 warmup rounds, 9 measured rounds, 80 iterations per round.
+Each corpus has 6 cases. A round measures the complete corpus and divides
+elapsed time by the number of cases and iterations. median_ns_per_case is
+the median of those 9 per-round averages, not an individual-request p50.
+Source: src/benchmark/java/com/smartian/v2/ParserBenchmark.java
+Measurement scope: warmed JVM parsing only; excludes ASR, Android UI,
+network requests, model inference and system alarm scheduling.
+
+java=11.0.28 os=Mac OS X
+number-conversion median_ns_per_case=227 slowest_round_ns_per_case=605
+alarm-parse median_ns_per_case=45189 slowest_round_ns_per_case=61828
+checksum=118560
