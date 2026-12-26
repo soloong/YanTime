@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="#F3F5FA">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp" android:focusableInTouchMode="true">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="YANTIME · 言时" android:textSize="11sp" android:textStyle="bold"
+            android:letterSpacing="0.12" android:textColor="#425DE8" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="把一句话，变成提醒" android:textSize="26sp" android:textStyle="bold"
+            android:textColor="#18213C" android:layout_marginTop="6dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="中文时间解析 · 节气与农历 · 重复与提前提醒" android:textSize="12sp"
+            android:textColor="#6D7890" android:layout_marginTop="8dp" android:layout_marginBottom="18dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp" android:background="@drawable/card">
+            <TextView style="@style/Label" android:text="时间表达" />
+            <EditText android:id="@+id/source_input" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/input_background" android:padding="12dp"
+                android:gravity="top|start" android:minLines="2" android:maxLines="5" android:textSize="18sp"
+                android:textColor="#18213C" android:inputType="textMultiLine|textCapSentences"
+                android:hint="例如：明天下午三点开会，提前半小时提醒我" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/parse_button" android:layout_width="0dp" android:layout_height="52dp"
+                    android:layout_weight="1" android:layout_marginTop="8dp" android:text="解析时间"
+                    android:textAllCaps="false" android:textColor="#FFFFFF" android:backgroundTint="#425DE8" />
+                <Button android:id="@+id/voice_button" style="@style/SmallButton" android:layout_width="wrap_content"
+                    android:layout_height="52dp" android:layout_marginTop="8dp" android:text="语音输入" />
+            </LinearLayout>
+            <TextView android:id="@+id/parse_feedback" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:text="准备解析" android:textSize="13sp"
+                android:textColor="#6D7890" android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:orientation="vertical" android:padding="14dp" android:background="@drawable/card">
+            <CheckBox android:id="@+id/use_now" android:layout_width="match_parent" android:layout_height="48dp"
+                android:text="使用当前时间" android:textColor="#27324B" android:textSize="14sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="时区" android:textColor="#6D7890" />
+                <Spinner android:id="@+id/timezone" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/reference_options" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <EditText android:id="@+id/reference_input" android:layout_width="match_parent" android:layout_height="48dp"
+                    android:textSize="16sp" android:inputType="text|textNoSuggestions" android:singleLine="true"
+                    android:hint="yyyy-MM-dd HH:mm" android:padding="10dp" android:background="@drawable/input_background" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <Button android:id="@+id/date_button" style="@style/SmallButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="选择日期" />
+                    <Button android:id="@+id/time_button" style="@style/SmallButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="选择时刻" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:id="@+id/reference_note" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="#6D7890" android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:gravity="center_vertical" android:layout_marginTop="8dp">
+            <TextView style="@style/Label" android:layout_width="0dp" android:layout_weight="1" android:text="示例验收" />
+            <Button android:id="@+id/batch_button" style="@style/SmallButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="运行全部示例" />
+        </LinearLayout>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+            <LinearLayout android:id="@+id/samples_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <LinearLayout android:id="@+id/result_card" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:orientation="vertical" android:padding="18dp" android:background="@drawable/card">
+            <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="准备解析" android:textSize="13sp" android:textStyle="bold" android:textColor="#23846B" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="下次提醒" android:textSize="12sp" android:textColor="#6D7890" />
+            <TextView android:id="@+id/next_time" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="—" android:textSize="26sp" android:fontFamily="monospace" android:textStyle="bold" android:textColor="#18213C" android:textIsSelectable="true" />
+            <TextView android:id="@+id/details" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:textSize="14sp" android:lineSpacingExtra="5dp" android:textColor="#42506B" android:textIsSelectable="true" />
+            <TextView android:id="@+id/assumptions" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:textSize="13sp" android:lineSpacingExtra="5dp" android:textColor="#6D7890" android:textIsSelectable="true" />
+            <TextView android:id="@+id/occurrences" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:textSize="13sp" android:fontFamily="monospace" android:lineSpacingExtra="5dp"
+                android:textColor="#42506B" android:visibility="gone" android:textIsSelectable="true" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/copy_button" style="@style/SmallButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="复制结果" />
+                <Button android:id="@+id/json_button" style="@style/SmallButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="结构化结果" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp" android:text="YanTime Demo  ·  Java 中文时间语义解析" android:gravity="center"
+            android:textSize="11sp" android:textColor="#8D96A8" />
+    </LinearLayout>
+</ScrollView>

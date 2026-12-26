@@ -1,0 +1,17 @@
+YanTime
+Copyright 2026 YanTime contributors
+
+Repository: https://github.com/soloong/YanTime
+
+YanTime evolved from AsrClockParser. The original author authorized
+relicensing this project from MulanPSL-2.0 to Apache License 2.0.
+Existing author attribution in source files is retained.
+
+Solar-term calendar dates are compiled from the Hong Kong Observatory's
+Gregorian-Lunar Calendar Conversion Tables:
+https://www.hko.gov.hk/tc/gts/time/conversion.htm
+The data represents local civil dates, not astronomical crossing instants.
+This attribution does not imply endorsement by the Hong Kong Observatory
+or relicense its source materials.
+
+Third-party dependencies retain their respective licenses and notices.
