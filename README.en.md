@@ -4,6 +4,8 @@
 
 [中文](README.md) | English
 
+**Runs on Android and Java backends.** Use the AAR for Android or the standalone JAR for Java 8+ services, desktop apps and CLI tools. Both builds share the same parsing rules.
+
 YanTime parses expressions such as “明天下午三点开会，提前半小时提醒我” (meeting tomorrow at 3 PM; remind me 30 minutes earlier) into event times, reminder times, subjects, and recurrence rules. It uses rules, runs offline, and requires no model or API key. Evolved from AsrClockParser, it retains the original Java packages and compatibility entry points.
 
 - Repository: [soloong/YanTime](https://github.com/soloong/YanTime)
@@ -19,6 +21,7 @@ YanTime parses expressions such as “明天下午三点开会，提前半小时
 - [Parsing flow](#parsing-flow)
 - [Examples](#examples)
 - [Getting started](#getting-started)
+  - [Java backend deployment](#java-backend-deployment)
 - [Result API and errors](#result-api-and-errors)
 - [Reproducible reference times](#reproducible-reference-times)
 - [Recurring tasks and application scheduling](#recurring-tasks-and-application-scheduling)
@@ -87,7 +90,7 @@ Rules can still contain bugs and coverage gaps. YanTime provides an inspectable 
 | Dimension | YanTime | Model-based approach |
 | --- | --- | --- |
 | Execution | Local Java rules, calendar data, and date calculations | Local inference or a cloud API, depending on deployment |
-| Dependencies | Current Android AAR; no weights or inference service | May require weights, a runtime, or API credentials |
+| Dependencies | Android AAR or standalone Java JAR, no weights or inference service | May require weights, a runtime, or API credentials |
 | Offline use and privacy | Parsing stays offline and text can remain on the device | Local models can also run offline; cloud use needs clear data-handling arrangements |
 | Reproducibility | Fixed rules and references facilitate replay and diagnosis | Depends on model version, inference settings, and backend; some systems support fixed or constrained output |
 | Language coverage | Implemented Chinese time and reminder rules | With suitable training coverage, better suited to open-ended wording and complex context |
@@ -143,7 +146,56 @@ git clone https://github.com/soloong/YanTime.git
 cd YanTime
 ```
 
-The current build produces an **Android library (AAR) and demo app**. Core parsing code can be regression-tested on the JVM independently. There is currently no standalone pure Java publishing module or Maven Central dependency coordinate provided by this repository.
+### Java backend deployment
+
+From the repository root, use a local JDK and Gradle installation (tested with JDK 11 and Gradle 6.8.3). The standalone build requires no Android SDK, Gson or network access.
+
+```sh
+gradle -p jvm clean build --offline
+```
+
+Copy `jvm/build/libs/YanTime.jar` to your service’s `libs/` directory and add the local dependency in `build.gradle`. The library is not published to Maven Central.
+
+```groovy
+dependencies {
+    implementation files('libs/YanTime.jar')
+}
+```
+
+To try the parser without a framework, save this example as `Reminder.java` in the repository root.
+
+```java
+import com.smartian.v2.AlarmParser;
+import com.smartian.v2.AlarmParseResult;
+import java.util.Calendar;
+import java.util.TimeZone;
+
+public class Reminder {
+    public static void main(String[] args) {
+        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));
+        now.clear();
+        now.set(2026, Calendar.DECEMBER, 3, 10, 30);
+        AlarmParseResult result = AlarmParser.parseDetailed(
+                "明天下午三点开会，提前半小时提醒我", now);
+        if (result.isSuccess()) {
+            System.out.println(result.getNextTriggerTime()); // 2026-12-04 14:30
+        } else {
+            System.err.println(result.getErrorCode());
+        }
+    }
+}
+```
+
+```sh
+javac -encoding UTF-8 -cp jvm/build/libs/YanTime.jar Reminder.java
+java -cp ".:jvm/build/libs/YanTime.jar" Reminder
+```
+
+On Windows, replace the classpath separator `:` with `;`. In production, remove `clear()` and `set(...)` and create a fresh calendar in the user’s time zone for each request. Your service stores the result and schedules notifications.
+
+The Android AAR already includes the parser. Use only one artifact per app. The Android-specific `AsrTextHandler` and rich text rendering are available only in the AAR.
+
+### Build the Android library and demo
 
 Verified Android build environment: **JDK 11, Gradle 6.8.3, Android Gradle Plugin 4.1.2, and Android SDK 28**. Sources use Java 8 language features. Minimum Android API: 14 for the library, 21 for the demo. Install SDK Platform 28 and configure its location using `ANDROID_HOME` or a local `local.properties` file.
 
@@ -193,7 +245,7 @@ if (result.isSuccess()) {
 }
 ```
 
-`reference` defines both the reference instant and timezone. Use an explicit fixed reference to reproduce issues; capture the current time for each real-world parse. Existing `AlarmParser.parse(...)` and `AsrTextHandler.handle(...)` entry points remain available and return `null` on parsing failure.
+`reference` defines both the reference instant and timezone. Use an explicit fixed reference to reproduce issues; capture the current time for each real-world parse. Existing `AlarmParser.parse(...)` and Android-only `AsrTextHandler.handle(...)` entry points remain available and return `null` on parsing failure.
 
 ### Store recurrence rules and calculate the next occurrence
 
@@ -363,12 +415,14 @@ To compare rules and models, use the same corpus and evaluate event time, remind
 
 ```text
 YanTime/
-├── src/main/java/com/smartian/v2/  Parser and Android compatibility entry points
+├── src/main/java/com/smartian/v2/  Shared Java parser
 │   ├── AlarmParser.java          Structured parsing entry point
 │   ├── SentenceTextParser.java   Clauses and time relationships
 │   ├── model/                    Tasks, recurrence, and advance-reminder rules
 │   ├── filters/                  Interceptors and extension points
 │   └── utils/                    Dates, calendars, numbers, and result calculation
+├── src/android/java/             Android adapters and rich text rendering
+├── jvm/                          Standalone Java JAR build
 ├── src/test/                     Core regression and Gradle test adapter
 ├── src/benchmark/                Local JVM benchmark
 ├── demo/                         Android app and UI tests
@@ -390,7 +444,7 @@ For semantic changes, cover invalid dates, past times, year boundaries, repeated
 
 **Is this speech recognition?** No. The parser takes Chinese text from typing or recognition. The demo invokes the device's existing speech service.
 
-**Can I use it on a server?** The core entry point has no Android UI dependency, and JVM regressions run independently. The current distribution is still an Android AAR, with no standalone server-oriented JAR publishing module. The entire Android module is not a dependency-free Java package.
+**Can I use it on a server?** Yes. Add the standalone JAR to a Java 8+ service and call `AlarmParser.parseDetailed` in your request handler. See [Java backend deployment](#java-backend-deployment).
 
 **Does it parse English?** It currently targets Chinese time expressions. An English README does not imply English parsing support.
 

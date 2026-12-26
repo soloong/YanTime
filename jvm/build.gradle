@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+}
+
+sourceSets {
+    main.java.srcDirs = ['../src/main/java']
+    regression {
+        java.srcDirs = ['../src/test/java/com/smartian/v2']
+        compileClasspath = files(tasks.named('jar'))
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    if (JavaVersion.current().isJava9Compatible()) {
+        options.release.set(8)
+    }
+}
+
+jar {
+    from(['../LICENSE', '../NOTICE']) { into 'META-INF' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+// Run against the packaged JAR, without Android classes or test dependencies.
+tasks.register('parserRegression', JavaExec) {
+    classpath = sourceSets.regression.output + sourceSets.regression.compileClasspath
+    mainClass.set('com.smartian.v2.ParserRegressionTest')
+    enableAssertions = true
+}
+check.dependsOn 'parserRegression'

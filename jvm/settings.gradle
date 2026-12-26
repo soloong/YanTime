@@ -1,0 +1,2 @@
+// Standalone build so a server checkout never configures the Android plugins.
+rootProject.name = 'YanTime'

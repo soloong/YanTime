@@ -4,6 +4,8 @@
 
 中文 | [English](README.en.md)
 
+**支持 Android 和 Java 后台部署。** Android 应用使用 AAR，Java 8+ 服务、桌面应用和命令行工具使用独立 JAR。两端共用同一套解析规则。
+
 YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事件时间、提醒时间、主题与重复规则。采用规则解析，运行时离线，不需要模型或 API Key。项目由 AsrClockParser 演进而来，保留原有 Java 包名与兼容入口。
 
 - 仓库：[soloong/YanTime](https://github.com/soloong/YanTime)
@@ -19,6 +21,7 @@ YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事
 - [解析流程](#解析流程)
 - [解析示例](#解析示例)
 - [快速开始](#快速开始)
+  - [Java 后台部署](#java-后台部署)
 - [结果 API 与错误处理](#结果-api-与错误处理)
 - [可复现的基准时间](#可复现的基准时间)
 - [重复任务与业务调度](#重复任务与业务调度)
@@ -85,7 +88,7 @@ YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事
 | 维度 | YanTime | 模型方案 |
 | --- | --- | --- |
 | 执行方式 | 本地 Java 规则、历法数据与日期计算 | 本地推理或云端 API，依部署方式而定 |
-| 接入依赖 | 当前 Android AAR，无权重、无推理服务 | 可能需要权重、运行时或 API 凭证 |
+| 接入依赖 | Android AAR 或独立 Java JAR，无权重、无推理服务 | 可能需要权重、运行时或 API 凭证 |
 | 离线与隐私 | 解析不联网，文本可留在设备内 | 本地模型也可离线；云端方案需明确数据处理约定 |
 | 结果复现 | 规则和基准固定后便于回放与定位 | 取决于模型版本、推理参数和后端；部分方案可固定或约束输出 |
 | 语言覆盖 | 覆盖已实现的中文时间与提醒规则 | 训练覆盖充分时，更擅长开放表达与复杂上下文 |
@@ -141,7 +144,56 @@ git clone https://github.com/soloong/YanTime.git
 cd YanTime
 ```
 
-当前交付形式是 **Android Library（AAR）与 Demo**。核心解析代码可独立进行 JVM 回归测试；仓库暂未提供独立的纯 Java 发布模块或 Maven Central 依赖坐标。
+### Java 后台部署
+
+在仓库根目录运行以下命令。独立构建只需要 JDK 和 Gradle，已用 JDK 11 和 Gradle 6.8.3 验证。无需 Android SDK、Gson 或网络。
+
+```sh
+gradle -p jvm clean build --offline
+```
+
+将 `jvm/build/libs/YanTime.jar` 复制到后台项目的 `libs/`，在应用的 `build.gradle` 中添加本地依赖。仓库尚未发布到 Maven Central。
+
+```groovy
+dependencies {
+    implementation files('libs/YanTime.jar')
+}
+```
+
+也可以在仓库根目录将下面的示例保存为 `Reminder.java`，直接验证后台解析。
+
+```java
+import com.smartian.v2.AlarmParser;
+import com.smartian.v2.AlarmParseResult;
+import java.util.Calendar;
+import java.util.TimeZone;
+
+public class Reminder {
+    public static void main(String[] args) {
+        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));
+        now.clear();
+        now.set(2026, Calendar.DECEMBER, 3, 10, 30);
+        AlarmParseResult result = AlarmParser.parseDetailed(
+                "明天下午三点开会，提前半小时提醒我", now);
+        if (result.isSuccess()) {
+            System.out.println(result.getNextTriggerTime()); // 2026-12-04 14:30
+        } else {
+            System.err.println(result.getErrorCode());
+        }
+    }
+}
+```
+
+```sh
+javac -encoding UTF-8 -cp jvm/build/libs/YanTime.jar Reminder.java
+java -cp ".:jvm/build/libs/YanTime.jar" Reminder
+```
+
+Windows 下把类路径分隔符 `:` 换成 `;`。示例固定了时间，线上请去掉 `clear()` 和 `set(...)`，每次请求按用户所在时区创建当前时间。后台服务负责保存结果并调度通知。
+
+Android AAR 已包含解析核心，请勿同时引入 JAR。Android 专用的 `AsrTextHandler` 和富文本渲染仅随 AAR 提供。
+
+### 构建 Android 库和 Demo
 
 已验证的 Android 构建环境：**JDK 11、Gradle 6.8.3、Android Gradle Plugin 4.1.2、Android SDK 28**。项目使用 Java 8 语言级别，库最低 Android API 14，Demo 最低 API 21。请安装 Android SDK Platform 28，并通过 `ANDROID_HOME` 或本机 `local.properties` 配置 SDK 路径。
 
@@ -191,7 +243,7 @@ if (result.isSuccess()) {
 }
 ```
 
-`reference` 同时确定基准时刻与时区。复现问题时请显式传入固定基准；正式使用时在每次解析时获取当前时间。兼容入口 `AlarmParser.parse(...)`、`AsrTextHandler.handle(...)` 仍可使用，解析失败时返回 `null`。
+`reference` 同时确定基准时刻与时区。复现问题时请显式传入固定基准；正式使用时在每次解析时获取当前时间。兼容入口 `AlarmParser.parse(...)` 和 Android 端的 `AsrTextHandler.handle(...)` 仍可使用，解析失败时返回 `null`。
 
 ### 保存重复规则并计算下一次
 
@@ -361,12 +413,14 @@ bash scripts/test-jvm.sh
 
 ```text
 YanTime/
-├── src/main/java/com/smartian/v2/  核心解析与 Android 兼容入口
+├── src/main/java/com/smartian/v2/  共享 Java 解析核心
 │   ├── AlarmParser.java          结构化解析入口
 │   ├── SentenceTextParser.java   分句与时间关系
 │   ├── model/                    任务、重复与提前提醒规则
 │   ├── filters/                  拦截器与扩展点
 │   └── utils/                    日期、历法、数字与结果计算
+├── src/android/java/             Android 兼容入口与富文本渲染
+├── jvm/                          独立 Java JAR 构建
 ├── src/test/                     核心回归与 Gradle 测试适配
 ├── src/benchmark/                本地 JVM 基准
 ├── demo/                         Android 演示与界面测试
@@ -388,7 +442,7 @@ YanTime/
 
 **这是语音识别库吗？** 不是。输入是识别或键入后的中文文本。Demo 只负责调用设备已有的语音识别服务。
 
-**能直接在服务端使用吗？** 核心入口不依赖 Android UI，JVM 回归可独立运行；但当前正式构建仍是 Android AAR，尚未提供服务端专用的独立 JAR 发布模块。不能把整个 Android 模块直接视为无依赖的 Java 包。
+**能直接在服务端使用吗？** 可以。将独立 JAR 引入 Java 8+ 服务，在请求处理中调用 `AlarmParser.parseDetailed`。详见[Java 后台部署](#java-后台部署)。
 
 **能识别英文吗？** 当前面向中文时间表达。英文 README 是使用说明，不代表具备英文解析能力。
 
