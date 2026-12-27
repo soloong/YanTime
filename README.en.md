@@ -12,8 +12,18 @@ YanTime parses expressions such as “明天下午三点开会，提前半小时
 - Feedback: [Issues](https://github.com/soloong/YanTime/issues)
 - License: [Apache License 2.0](LICENSE)
 
+## Downloads
+
+| Platform | GitHub Release asset | Minimum requirements |
+| --- | --- | --- |
+| Java services, desktop apps, and CLI tools | [YanTime.jar](https://github.com/soloong/YanTime/releases/latest/download/YanTime.jar) | Java 8, standard library only |
+| Android apps | [YanTime-release.aar](https://github.com/soloong/YanTime/releases/latest/download/YanTime-release.aar) | Android API 14, with Android compatibility adapters |
+
+See [all releases and release notes](https://github.com/soloong/YanTime/releases).
+
 ## Contents
 
+- [Downloads](#downloads)
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Why YanTime](#why-yantime)
@@ -36,8 +46,8 @@ YanTime parses expressions such as “明天下午三点开会，提前半小时
 
 ## Features
 
-- **Low latency:** direct local rule and date calculations, approximately 45.2 μs per sentence in the local warmed mixed-input benchmark.
-- **Future-oriented inference:** find the next eligible occurrence when a year or date is omitted; honor explicitly specified years.
+- **Low latency:** direct local rule and date calculations, approximately 46.7 μs per sentence in the local warmed mixed-input benchmark.
+- **Future-oriented inference:** find the next reminder for named holidays, solar terms, and unqualified weekdays. A plain month and day use the reference year, and an explicitly specified year is honored.
 - **Solar terms and holidays:** built-in dates for all 24 solar terms from 1901 through 2100, lunar holidays, Mother's Day, Father's Day, and more.
 - **Recurrence:** daily, weekly, monthly, yearly, and interval rules; skip nonexistent dates such as the 31st or February 29.
 - **Time relationships:** separate event and reminder times; support advance offsets, inherited dates, and corrections such as “改成十点” (change to 10 o'clock).
@@ -69,7 +79,7 @@ The input and result screens show different examples.
 
 YanTime executes rules, calendar conversions, and date calculations directly. There are no model weights to load, inference steps to run, or network round trips to wait for. Short commands become structured results quickly, making it a good fit for voice-command processing, alarm setup, and on-device reminders.
 
-A warmed Java 11 benchmark on this machine measured approximately **45.2 μs per full sentence (0.045 ms)** and **0.23 μs per Chinese-number conversion** on the mixed short-input corpus. [Raw results and methodology](benchmarks/local-jvm-2026-12-26.txt) are included for reproduction.
+A warmed Java 11 benchmark on this machine measured approximately **46.7 μs per full sentence (0.047 ms)** and **0.23 μs per Chinese-number conversion** on the mixed short-input corpus. [Raw results and methodology](benchmarks/local-jvm-v1.0.0.txt) are included for reproduction.
 
 ### Lightweight deployment without a model service
 
@@ -97,7 +107,7 @@ Typed Java results include event times, reminder times, recurrence rules, error 
 | Dimension | YanTime | General-purpose LLM time parsing |
 | --- | --- | --- |
 | Response path | Direct local rule matching and date calculation | Model inference; cloud calls also add network and service-queue latency |
-| Parsing overhead | Approximately 45.2 μs per sentence in the local warmed short-input benchmark | Depends on model size, input/output length, hardware, and deployment |
+| Parsing overhead | Approximately 46.7 μs per sentence in the local warmed short-input benchmark | Depends on model size, input/output length, hardware, and deployment |
 | Cold start | No model weights to load | Local deployment loads weights; cloud use depends on service availability |
 | Deployment | Android AAR / Java JAR, no inference runtime | Local weights and inference runtime, or a remote API |
 | Offline use and privacy | Fully offline; text stays local | Local models can run offline; cloud models require requests |
@@ -138,9 +148,18 @@ All examples below use **2026-12-26 10:30 in Asia/Shanghai** as the reference. O
 | 每月31号上午九点提醒我 | First: 2026-12-31 09:00; skip months without a 31st |
 | 清明上午九点提醒我 | 2027-04-05 09:00 |
 | 今年清明上午九点提醒我 | Fail with `PAST_TIME`; do not silently change the year |
-| 昨天开会，提前半小时提醒我 | Fail with `PAST_TIME`; do not treat the past date as a subject and infer today |
+| 昨天开会，提前半小时提醒我 | `PAST_TIME`. The 30-minute lead is relative to yesterday's event. |
+| 12月25日下午三点开会，提前半小时提醒我 | `PAST_TIME`. December 25 falls in the reference year. |
+| 圣诞节下午开会，提前半小时提醒我 | 2027-12-25 13:30, using the next Christmas Day |
+| 上周开会，今天下午三点提醒我 | 2026-12-26 15:00 |
+| 12月25日下午开会，现在就提醒我 | 2026-12-26 10:30 (the reference time) |
 | 明天九点提醒我整理昨天开会的纪要 | 2026-12-27 09:00; yesterday remains part of the task content |
 | 明天九点，不对，改成十点提醒我 | 2026-12-27 10:00 |
+| 今天下午三点，啊不明天下午四点提醒我 | 2026-12-27 16:00, using the corrected time |
+| 今天下午三点或者明天下午四点提醒我 | 2026-12-27 16:00, using the last time mentioned |
+| 明天九点提醒我买牛奶、鸡蛋，顺便取快递 | 2026-12-27 09:00, with the full subject «买牛奶、鸡蛋，顺便取快递» |
+
+Expressions such as 昨日, 昨天, 前天, 上周, 上月, and 去年 can describe past events. A separate valid reminder time takes precedence, such as 3 p.m. today, 9 a.m. tomorrow, or right now. If the sentence gives only a past event and a lead time relative to it, YanTime returns `PAST_TIME`. A plain month and day in a one-time reminder normally use the reference year. Named holidays, solar terms, and yearly repeats can look up their next occurrence. A yearless February 29 can still resolve to the next leap day when the reference year is not a leap year.
 
 ## Getting started
 
@@ -153,13 +172,15 @@ cd YanTime
 
 ### Java backend deployment
 
-From the repository root, use a local JDK and Gradle installation (tested with JDK 11 and Gradle 6.8.3). The standalone build requires no Android SDK, Gson or network access.
+The parser core lives in `src/main/java` and uses only the Java standard library. The Android manifest, `AsrTextHandler`, and rich text adapters live in `src/android`. JVM applications can call `AlarmParser` directly.
+
+To build from source, run the command from the repository root. The standalone build was verified with JDK 8, JDK 11, and Gradle 6.8.3 using local tools only.
 
 ```sh
 gradle -p jvm clean build --offline
 ```
 
-Copy `jvm/build/libs/YanTime.jar` to your service’s `libs/` directory and add the local dependency in `build.gradle`. The library is not published to Maven Central.
+Copy the downloaded `YanTime.jar` or the locally built `jvm/build/libs/YanTime.jar` to your service’s `libs/` directory and add the local dependency in `build.gradle`. The library is not published to Maven Central.
 
 ```groovy
 dependencies {
@@ -215,7 +236,7 @@ gradle :assembleRelease :demo:assembleDebug
 
 ### Add the library to an Android app
 
-Copy the generated AAR to your app module's `libs/` directory. Add these dependencies to that module's Groovy `build.gradle`, with `google()` and `mavenCentral()` configured as repositories:
+Copy the downloaded or locally built AAR to your app module's `libs/` directory. Add these dependencies to that module's Groovy `build.gradle`, with `google()` and `mavenCentral()` configured as repositories:
 
 ```groovy
 dependencies {
@@ -242,6 +263,7 @@ AlarmParseResult result = AlarmParser.parseDetailed(
 if (result.isSuccess()) {
     String reminderTime = result.getNextTriggerTime();
     String eventTime = result.getEventTime();
+    String subject = result.getTask().getSubjectText();
     // Create an alarm, notification, or calendar entry in your application.
 } else {
     AlarmParseResult.ErrorCode code = result.getErrorCode();
@@ -274,7 +296,7 @@ Prefer `AlarmParser.parseDetailed(source, reference)` to obtain the task and dia
 | Field / method | Meaning |
 | --- | --- |
 | `isSuccess()` | Whether a valid reminder was produced |
-| `getTask()` | Complete `ScheduleTaskBean`; `null` on failure |
+| `getTask()` | Complete `ScheduleTaskBean`, including the original subject via `getSubjectText()`; `null` on failure |
 | `getNextTriggerTime()` | Reminder snapshot as `yyyy-MM-dd HH:mm`; `null` on failure |
 | `getEventTime()` | Event-time snapshot; may be `null` without a separate event time |
 | `getErrorCode()` / `getMessage()` | Typed error and description; `NONE` on success |
@@ -291,6 +313,7 @@ Common errors and suggested application handling:
 | `INVALID_DATE` / `INVALID_TIME` | Ask the user to correct an invalid date or clock time |
 | `INVALID_NUMBER` / `AMBIGUOUS_NUMBER` | Ask for a valid, unambiguous number |
 | `PAST_TIME` | The explicit reminder is past; ask whether to change its date |
+| `REMINDER_NOT_REQUESTED` | The user declined or requested cancellation. Skip creating an alarm. |
 | `CALENDAR_OUT_OF_RANGE` | Explain the supported calendar range |
 | `INVALID_REPEAT` / `NO_FUTURE_OCCURRENCE` | Invalid rule or no valid future date under its recurrence anchor |
 | `MULTIPLE_REMINDERS` | Split independent reminders into separate parses |
@@ -403,14 +426,14 @@ See [parsing semantics and implementation notes](docs/parser-semantics.md) for m
 
 ## Performance and evaluation
 
-### Measured locally: approximately 45 μs per warmed short sentence
+### Measured locally: approximately 47 μs per warmed short sentence
 
-These results were produced by running `bash scripts/benchmark-jvm.sh` against the current code. [Raw measurement record](benchmarks/local-jvm-2026-12-26.txt).
+These results were produced by running `bash scripts/benchmark-jvm.sh` against the v1.0.0 release code. [Raw measurement record](benchmarks/local-jvm-v1.0.0.txt).
 
 | Measurement | Per-case time, median of 9 rounds |
 | --- | ---: |
 | Chinese number conversion | 0.23 μs |
-| Full alarm parsing | 45.2 μs (0.045 ms) |
+| Full alarm parsing | 46.7 μs (0.047 ms) |
 
 Environment: Java 11.0.28, macOS, a 256 MB heap. Each corpus contains six cases, with four warm-up rounds and nine measured rounds, each repeated 80 times. Each round's total time is averaged per case before taking the median across nine rounds. Inputs cover ordinary times, solar terms, monthly 31st rules, intervals, advance reminders, and corrections.
 
@@ -420,7 +443,7 @@ Historical optimization results are in the [2026-12-03 benchmark](benchmarks/loc
 
 ### Regression coverage
 
-The core regression script passes 38,718 checks covering calendars, future inference, invalid dates, recurrence, clause relationships, corrections, Chinese numbers, and past events. Demo JVM coverage includes nine test methods and validation of 12 built-in examples. Calendar and boundary coverage includes programmatic checks; device UI smoke tests and touch acceptance are separate.
+The v1.0.0 JAR passed 39,174 regression checks on Java 8, covering dates, recurrence, corrections, subject preservation, and past events. Android library and Demo unit tests passed, including validation of all 16 built-in Demo examples. Calendar and boundary coverage includes programmatic checks; device UI smoke tests and touch acceptance are separate.
 
 ## Repository layout
 
@@ -432,7 +455,7 @@ YanTime/
 │   ├── model/                    Tasks, recurrence, and advance-reminder rules
 │   ├── filters/                  Interceptors and extension points
 │   └── utils/                    Dates, calendars, numbers, and result calculation
-├── src/android/java/             Android adapters and rich text rendering
+├── src/android/                  Android manifest, adapters, and rich text rendering
 ├── jvm/                          Standalone Java JAR build
 ├── src/test/                     Core regression and Gradle test adapter
 ├── src/benchmark/                Local JVM benchmark

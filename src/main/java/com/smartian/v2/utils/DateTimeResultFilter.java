@@ -9,6 +9,7 @@ import com.smartian.v2.model.DateTimeNode;
 import com.smartian.v2.model.ScheduleTaskBean;
 
 import java.text.SimpleDateFormat;
+import java.util.BitSet;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -138,79 +139,37 @@ public class DateTimeResultFilter {
     }
 
     public static String findSubject(String source, ScheduleTaskBean scheduleTask) {
-        if (scheduleTask != null && !TextSupport.isEmpty(scheduleTask.getSubjectText())) {
-            return scheduleTask.getSubjectText();
+        if (scheduleTask != null) {
+            String subject = scheduleTask.getSubjectText();
+            if (subject == null) subject = extractSubject(source, scheduleTask);
+            return TextSupport.isEmpty(subject) ? "有一个定时任务" : subject;
         }
-        if(TextSupport.isEmpty(source)){
-            return "有一个定时任务";
-        }
-
+        if (TextSupport.isEmpty(source)) return "有一个定时任务";
         String subjectTitle = findSubjectTitleAsCategory(source);
-        if(!TextSupport.isEmpty(subjectTitle)){
-            return subjectTitle;
-        }
-        subjectTitle = parseSubjectTitleWithDateTimeNodes(source, scheduleTask, subjectTitle);
-
-        if(TextSupport.isEmpty(subjectTitle)){
-            subjectTitle =  "有一个定时任务";
-        }
-        return subjectTitle;
-
+        return TextSupport.isEmpty(subjectTitle) ? source : subjectTitle;
     }
 
-    private static String parseSubjectTitleWithDateTimeNodes(String sourceText, ScheduleTaskBean scheduleTask, String subjectTitle) {
-        if(scheduleTask!=null && !TextSupport.isEmpty(sourceText)) {
-
-            String repeatText = scheduleTask.getRepeatText();
-            List<DateTimeNode> dateTimeNodes = scheduleTask.getDateTimeNodes();
-
-            String titleText  = sourceText;
-            if(!TextSupport.isEmpty(repeatText)){
-                titleText = titleText.replaceAll(repeatText,"");
-            }
-
-            if(dateTimeNodes!=null) {
-
-                for (int j = 0; j < dateTimeNodes.size(); j++) {
-                    DateTimeNode dateTimeNode = dateTimeNodes.get(j);
-                    if (dateTimeNode == null) continue;
-                    String text = dateTimeNode.text;
-                    String locatorText = dateTimeNode.locatorText;
-
-                    if (!TextSupport.isEmpty(text)) {
-                        titleText = titleText.replaceAll(text, "");
-                    }
-                    if (!TextSupport.isEmpty(locatorText)) {
-                        titleText = titleText.replaceAll(locatorText, "");
-                    }
-                }
-            }
-            String[] stringParts = titleText.split("[，。,. ？? 、]");
-            for (int i = 0; i < stringParts.length; i++) {
-                String  partString = stringParts[i];
-                if (!TextSupport.isEmpty(partString)) {
-                    subjectTitle = partString;
-                    break;
+    /** Recover the subject of a basic parse from the original text and the actual schedule spans. */
+    public static String extractSubject(String source, ScheduleTaskBean task) {
+        if (TextSupport.isEmpty(source)) return null;
+        BitSet consumed = new BitSet(source.length());
+        if (!TextSupport.isEmpty(task.getRepeatText())) {
+            TextSupport.markSpan(consumed, source, source.indexOf(task.getRepeatText()), task.getRepeatText());
+        }
+        List<DateTimeNode> nodes = task.getDateTimeNodes();
+        if (nodes != null) {
+            for (DateTimeNode node : nodes) {
+                if (node == null) continue;
+                TextSupport.markSpan(consumed, source, node.index, node.text);
+                if (!TextSupport.isEmpty(node.locatorText)) {
+                    int locator = source.lastIndexOf(node.locatorText, node.index);
+                    TextSupport.markSpan(consumed, source, locator, node.locatorText);
                 }
             }
         }
-
-        if(TextSupport.isEmpty(subjectTitle)){
-            subjectTitle = sourceText;
-        }
-        if(!TextSupport.isEmpty(subjectTitle)){
-            subjectTitle = subjectTitle.replaceAll(WordConstant.REMINDER_ME,"").replaceAll(WordConstant.REMEBER,"");
-        }
-        if (TextSupport.isEmpty(subjectTitle)){
-            subjectTitle = sourceText;
-            subjectTitle = subjectTitle.replaceAll(WordConstant.REMINDER_ME,"").replaceAll(WordConstant.REMEBER,"");
-        }
-
-        if(TextSupport.equals(WordConstant.REMINDER_KEYWORD,subjectTitle)){
-            subjectTitle = "";
-        }
-
-        return subjectTitle;
+        String subject = TextSupport.remainingText(source, consumed, 0)
+                .replaceFirst("^[，,。；;\\s]*(?:提醒我|提醒|叫我|通知我|记得)?[，,。；;\\s]*", "").trim();
+        return subject.isEmpty() ? null : subject;
     }
 
     private static String findSubjectTitleAsCategory(String sourceText) {

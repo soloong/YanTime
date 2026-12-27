@@ -6,6 +6,13 @@ import java.io.*;
 import static com.smartian.v2.ParserRegressionTest.*;
 
 public final class SentenceRegressionTest {
+    private static void subject(String expectedTime, String expectedSubject, String source) throws Exception {
+        AlarmParseResult parsed = AlarmParser.parseDetailed(source, at("2026-12-03 10:30"));
+        equal(expectedTime, parsed.getNextTriggerTime());
+        equal(expectedSubject, parsed.getTask().getSubjectText());
+        equal(expectedSubject, DateTimeResultFilter.findSubject(source, parsed.getTask()));
+    }
+
     public static void run() throws Exception {
         alarm("2026-03-24 17:00", "3月25日上午开会，24日下午五点提醒我准备", "2026-03-01 10:30");
         alarm("2026-03-24 17:00", "3月25日上午开会，3月24日下午五点提醒我准备", "2026-03-01 10:30");
@@ -28,6 +35,35 @@ public final class SentenceRegressionTest {
         alarm("2026-12-04 10:00", "明天九点，不对，改成十点提醒我", "2026-12-03 10:30");
         alarm("2026-12-04 10:00", "明天九点改成十点提醒我", "2026-12-03 10:30");
         alarm("2026-12-04 16:00", "明天下午三点，不对，改成四点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-04 16:00", "今天下午三点，啊不明天下午四点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-04 16:00", "今天下午三点，啊，不，明天下午四点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-03 15:00", "明天下午四点啊不今天下午三点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-04 16:00", "昨天开会，今天下午三点或者明天下午四点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-04 16:00", "今天下午三点提醒我或者明天下午四点", "2026-12-03 10:30");
+        alarm("2026-12-04 16:00", "明天下午三点或者四点提醒我", "2026-12-03 10:30");
+        alarm("2026-12-04 10:30", "今天或者明天提醒我", "2026-12-03 10:30");
+        AlarmParseResult alternative = AlarmParser.parseDetailed("今天下午三点或者明天下午四点提醒我开会",
+                at("2026-12-03 10:30"));
+        equal(null, alternative.getEventTime());
+        equal("开会", alternative.getTask().getSubjectText());
+        equal(true, alternative.getAssumptions().contains(AlarmParseResult.Assumption.TIME_CORRECTED));
+        AlarmParseResult taskOptions = AlarmParser.parseDetailed("明天九点提醒我买面包或者三份蛋糕", at("2026-12-03 10:30"));
+        equal("2026-12-04 09:00", taskOptions.getNextTriggerTime());
+        equal("买面包或者三份蛋糕", taskOptions.getTask().getSubjectText());
+        subject("2026-12-04 09:00", "买牛奶、鸡蛋，顺便取快递", "明天九点提醒我买牛奶、鸡蛋，顺便取快递");
+        subject("2026-12-04 09:00", "整理今天开会的纪要", "明天九点提醒我，整理今天开会的纪要");
+        subject("2026-12-04 09:00", "买牛奶和鸡蛋", "明天九点，买牛奶和鸡蛋");
+        subject("2026-12-04 09:00", "有氧训练", "明天九点提醒我有氧训练");
+        subject("2026-12-04 09:00", "三点会议的议程", "明天九点提醒我三点会议的议程");
+        subject("2026-12-04 09:00", "提前半小时到场", "明天九点提醒我提前半小时到场");
+        subject("2026-12-04 09:00", "把会议时间改成十点", "明天九点提醒我把会议时间改成十点");
+        subject("2026-12-04 09:00", "买菜，晚上七点聚餐", "明天九点提醒我买菜，晚上七点聚餐");
+        subject("2026-12-04 14:30", "做下午茶", "明天下午三点做下午茶，提前半小时提醒我");
+        subject("2026-12-04 15:00", "做下午茶", "明天下午三点做下午茶");
+        subject("2026-12-04 10:00", "准备材料，联系王五", "明天九点开会，啊不明天十点，提醒我准备材料，联系王五");
+        subject("2026-12-05 10:00", "买药，今天的药没了", "明天九点提醒我买药，今天的药没了，啊不后天十点");
+        AlarmParseResult range = AlarmParser.parseDetailed("明天上午九点半到十点提醒我", at("2026-12-03 10:30"));
+        equal(false, range.getAssumptions().contains(AlarmParseResult.Assumption.TIME_CORRECTED));
         alarm("2026-12-05 09:00", "明天九点提醒我开会，改成后天", "2026-12-03 10:30");
         alarm("2026-12-04 10:00", "明天九点提醒我开会，改成十点", "2026-12-03 10:30");
         alarm("2026-12-04 11:00", "明天九点，不对，十点，改成十一点提醒我", "2026-12-03 10:30");

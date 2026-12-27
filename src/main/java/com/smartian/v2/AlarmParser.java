@@ -25,11 +25,15 @@ public final class AlarmParser {
         if (source == null || source.trim().isEmpty()) return failed(ErrorCode.EMPTY_INPUT, captured, null);
         try (ParserTime.Scope clock = ParserTime.at(captured); ParseDiagnostics.Scope diagnostics = ParseDiagnostics.begin()) {
             try {
-                ScheduleTaskBean task = TextParserFactory.createParser(source).getScheduleTaskBean();
+                AbstractTextParser parser = TextParserFactory.createParser(source);
+                ScheduleTaskBean task = parser.getScheduleTaskBean();
                 String next = task == null ? null : DateTimeResultFilter.getClosestDateTime(task);
                 if (next == null) {
                     AlarmParseException failure = diagnostics.getFailure();
                     return failed(failure == null ? ErrorCode.UNSUPPORTED_EXPRESSION : failure.code, captured, failure);
+                }
+                if (!(parser instanceof SentenceTextParser) && task.getSubjectText() == null) {
+                    task.setSubjectText(DateTimeResultFilter.extractSubject(source, task));
                 }
                 EnumSet<Assumption> facts = EnumSet.noneOf(Assumption.class);
                 assumptions(task, facts);

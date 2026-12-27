@@ -25,6 +25,7 @@ public abstract class AbstractTextParser {
     private static final String QUANTITY_NUMBER = "[零〇一二两俩仨三四五六七八九十百千万0-9]+";
     private static final Pattern ABSOLUTE_CLOCK = Pattern.compile("(" + QUANTITY_NUMBER + ")点(?:过)?(" + QUANTITY_NUMBER + ")?(分|刻)?");
     private static final Pattern REMINDER_REQUEST = Pattern.compile("提醒(?:我)?|叫我|通知我");
+    private static final Pattern IMMEDIATE_REMINDER = Pattern.compile("(?:现在|此刻|马上|立即)(?=\\s*(?:就)?(?:提醒|叫我|通知我))");
     private static final Pattern UNSUPPORTED_QUANTITY = Pattern.compile("(?:(?:负|-)(?:" + QUANTITY_NUMBER
             + ")|" + QUANTITY_NUMBER + "[点.]" + QUANTITY_NUMBER + ")个?(?:小时|分钟|秒|天|日|周|星期|礼拜|个月|月|刻)[之以]?后");
     private static final class OffsetRule {
@@ -98,7 +99,17 @@ public abstract class AbstractTextParser {
         final List<DateTimeNode> dateTimeNodes = new ArrayList<>();
         validateQuantity(sourceText);
 
-        dateTimeNodes.addAll(com.smartian.v2.utils.CalendarDateParser.parse(sourceText));
+        // Hide the calendar fields inside past expressions from year/month inference.
+        Matcher historical = TextPattern.REG_EXP_PAST_REFERENCE.matcher(sourceText);
+        String dateSource = sourceText;
+        if (historical.find()) {
+            StringBuilder calendarSource = new StringBuilder(sourceText);
+            do {
+                for (int i = historical.start(); i < historical.end(); i++) calendarSource.setCharAt(i, ' ');
+            } while (historical.find());
+            dateSource = calendarSource.toString();
+        }
+        dateTimeNodes.addAll(com.smartian.v2.utils.CalendarDateParser.parse(dateSource));
         Matcher matcher;
 
         matcher = TextPattern.REG_EXP_TODAY.matcher(sourceText);
@@ -139,7 +150,7 @@ public abstract class AbstractTextParser {
         for (OffsetRule rule : DATE_OFFSETS) {
             String unitName = rule.unit;
             long unitValue = rule.seconds;
-            matcher = rule.pattern.matcher(sourceText);
+            matcher = rule.pattern.matcher(dateSource);
             while (matcher.find()) {
                 String numStr = DateTimeHelper.replaceChineseNumberToArbirc(matcher.group());
 
@@ -167,7 +178,7 @@ public abstract class AbstractTextParser {
             }
         }
 
-        matcher = TextPattern.REG_EXP_WEEK_DATE.matcher(sourceText);
+        matcher = TextPattern.REG_EXP_QUALIFIED_WEEK_DATE.matcher(dateSource);
         while (matcher.find()) {
             String group = matcher.group();
             if (TextSupport.isEmpty(group)) continue;
@@ -190,7 +201,9 @@ public abstract class AbstractTextParser {
             String weekDay = DateTimeHelper.readFirstNumber(dayOfWeek);
             if (TextSupport.isEmpty(weekDay) || !TextSupport.isDigitsOnly(weekDay)) continue;
 
-            String date = DateTimeHelper.makeWeekToDate(weekDay);
+            String qualifier = matcher.group(1);
+            String date = qualifier == null ? DateTimeHelper.makeWeekToDate(weekDay)
+                    : DateTimeHelper.makeWeekToDate(weekDay, qualifier.startsWith("下下") ? 2 : qualifier.startsWith("下") ? 1 : 0);
 
             DateTimeNode dateTimeNode = new DateTimeNode();
             dateTimeNode.text = group;
@@ -199,12 +212,20 @@ public abstract class AbstractTextParser {
 
             dateTimeNodes.add(dateTimeNode);
         }
-        matcher = TextPattern.REG_EXP_PAST_DAY.matcher(sourceText);
+        matcher = TextPattern.REG_EXP_PAST_REFERENCE.matcher(sourceText);
         while (matcher.find()) {
-            if (pastDayInSubject(sourceText, matcher.start(), dateTimeNodes)) continue;
+            if (pastDateInSubject(sourceText, matcher.start(), dateTimeNodes)) continue;
             String text = matcher.group();
             Calendar past = ParserTime.now();
-            past.add(Calendar.DAY_OF_MONTH, text.startsWith("大前") ? -3 : text.startsWith("前") ? -2 : -1);
+            if (text.startsWith("上") && text.contains("月")) {
+                past.add(Calendar.MONTH, -1);
+            } else if (text.startsWith("上") && !text.startsWith("上一年")) {
+                past.add(Calendar.DAY_OF_MONTH, -7);
+            } else if (text.startsWith("去年") || text.startsWith("前年") || text.startsWith("上一年")) {
+                past.add(Calendar.YEAR, text.startsWith("前年") ? -2 : -1);
+            } else {
+                past.add(Calendar.DAY_OF_MONTH, text.startsWith("大前") ? -3 : text.startsWith("前") ? -2 : -1);
+            }
             DateTimeNode node = new DateTimeNode();
             node.text = text;
             node.index = matcher.start();
@@ -215,7 +236,7 @@ public abstract class AbstractTextParser {
     }
 
     /** Keep historical subject context after an already established reminder time. */
-    private static boolean pastDayInSubject(String source, int index, List<DateTimeNode> dates) {
+    private static boolean pastDateInSubject(String source, int index, List<DateTimeNode> dates) {
         Matcher request = REMINDER_REQUEST.matcher(source);
         if (!request.find() || request.end() >= index) return false;
         String subjectPrefix = source.substring(request.end(), index).trim();
@@ -223,14 +244,19 @@ public abstract class AbstractTextParser {
         for (DateTimeNode date : dates) if (date.index < index) return true;
         Matcher clock = ABSOLUTE_CLOCK.matcher(source);
         Matcher colonClock = TextPattern.REG_EXP_TIME.matcher(source);
-        return (clock.find() && clock.start() < request.start())
-                || (colonClock.find() && colonClock.start() < request.start());
+        if ((clock.find() && clock.start() < request.start())
+                || (colonClock.find() && colonClock.start() < request.start())) return true;
+        String prefix = source.substring(0, request.start());
+        if (IMMEDIATE_REMINDER.matcher(source).find()) return true;
+        for (OffsetRule rule : TIME_OFFSETS) if (rule.pattern.matcher(prefix).find()) return true;
+        return false;
     }
 
 
     protected void locatorTimeNode(List<DateTimeNode> timeNodes, List<DateTimeNode> locatorNodes) {
         for (int i = 0; i < timeNodes.size(); i++) {
             DateTimeNode dateTimeNode = timeNodes.get(i);
+            if (dateTimeNode.relativeDate != null) continue;
             for (int j = locatorNodes.size() - 1; j >= 0; j--) {
                 DateTimeNode locator = locatorNodes.get(j);
                 if (locator.index < dateTimeNode.index) {
@@ -389,12 +415,12 @@ public abstract class AbstractTextParser {
 
             String[] locators = TextPattern.TIME_APM_LOCATOR[i];
             for (int j = 0; j < locators.length; j++) {
-                int lastIndex = text.lastIndexOf(locators[j]);
-
-                if (-1 != lastIndex) {
+                String locator = locators[j];
+                for (int index = text.indexOf(locator); index >= 0; index = text.indexOf(locator, index + locator.length())) {
+                    if (locator.equals("下午") && text.startsWith("下午茶", index)) continue;
                     DateTimeNode dateTimeNode = new DateTimeNode();
-                    dateTimeNode.text = locators[j];
-                    dateTimeNode.index = lastIndex;
+                    dateTimeNode.text = locator;
+                    dateTimeNode.index = index;
                     dateTimeNode.resultText = "";
                     dateTimeNode.type = DateTimeNode.TYPE_LOCATOR;
                     dateTimeNodes.add(dateTimeNode);
@@ -408,6 +434,16 @@ public abstract class AbstractTextParser {
     public List<DateTimeNode> parseTime(String sourceText) {
         validateQuantity(sourceText);
         final List<DateTimeNode> dateTimeNodes = new ArrayList<>();
+        Matcher immediate = IMMEDIATE_REMINDER.matcher(sourceText);
+        while (immediate.find()) {
+            DateTimeNode node = new DateTimeNode();
+            node.text = immediate.group();
+            node.index = immediate.start();
+            node.type = DateTimeNode.TYPE_TIME;
+            node.resultText = DateTimeHelper.getCurrentTime();
+            node.relativeDate = DateTimeHelper.getToday();
+            dateTimeNodes.add(node);
+        }
         Matcher matcher = TextPattern.REG_EXP_TIME_1.matcher(sourceText);
 
         while (matcher.find()) {

@@ -3,7 +3,12 @@ plugins {
 }
 
 android {
-    sourceSets.main.java.srcDir "src/android/java"
+    sourceSets {
+        main {
+            java.srcDir "src/android/java"
+            manifest.srcFile "src/android/AndroidManifest.xml"
+        }
+    }
     compileSdkVersion 28
     defaultConfig {
         minSdkVersion 14

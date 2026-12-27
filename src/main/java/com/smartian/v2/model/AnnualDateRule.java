@@ -16,9 +16,9 @@ public class AnnualDateRule implements Serializable {
     public int day;
     public int term;
     public int offsetDays;
-    /** Zero means infer the next occurrence. For lunar rules this is a lunar year. */
+    /** Year written in the input, or zero when the input leaves it unspecified. For lunar rules this is a lunar year. */
     public int explicitYear;
-    /** First selected event year, used as the anchor for every N years. */
+    /** Resolved year for a one-time date, or the starting year for an every-N-years rule. */
     public int anchorYear;
 
     public Calendar dateInYear(int year) {

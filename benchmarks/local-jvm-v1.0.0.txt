@@ -1,0 +1,9 @@
+YanTime v1.0.0
+Command: bash scripts/benchmark-jvm.sh
+Runtime: Java 11.0.28, macOS, ARM64, 256 MB heap
+Method: 6 cases per corpus, 4 warm-up rounds, 9 measured rounds, 80 repetitions per round. Results are time per case within each round.
+
+java=11.0.28 os=Mac OS X
+number-conversion median_ns_per_case=225 slowest_round_ns_per_case=825
+alarm-parse median_ns_per_case=46675 slowest_round_ns_per_case=54509
+checksum=118560

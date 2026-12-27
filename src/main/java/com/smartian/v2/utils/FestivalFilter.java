@@ -130,6 +130,11 @@ public class FestivalFilter {
                      DateTimeNode year, List<DateTimeNode> nodes) {
         int index = source.lastIndexOf(name);
         if (index < 0) return;
+        Matcher historical = com.smartian.v2.TextPattern.REG_EXP_PAST_REFERENCE.matcher(source);
+        while (historical.find() && historical.end() <= index) {
+            String qualifier = source.substring(historical.end(), index).trim();
+            if (qualifier.isEmpty() || qualifier.equals("的")) return;
+        }
         if (year.index >= 0) rule.explicitYear = Integer.parseInt(year.resultText);
         int end = index + name.length();
         if (end < source.length() && source.charAt(end) == '节' && !name.endsWith("节")) end++;

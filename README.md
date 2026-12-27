@@ -12,8 +12,18 @@ YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事
 - 反馈：[Issues](https://github.com/soloong/YanTime/issues)
 - 许可：[Apache License 2.0](LICENSE)
 
+## 下载
+
+| 平台 | GitHub Release 产物 | 最低要求 |
+| --- | --- | --- |
+| Java 服务端、桌面与命令行 | [YanTime.jar](https://github.com/soloong/YanTime/releases/latest/download/YanTime.jar) | Java 8，只依赖 Java 标准库 |
+| Android 应用 | [YanTime-release.aar](https://github.com/soloong/YanTime/releases/latest/download/YanTime-release.aar) | Android API 14，包含 Android 兼容入口 |
+
+查看[全部版本和发布说明](https://github.com/soloong/YanTime/releases)。
+
 ## 目录
 
+- [下载](#下载)
 - [能做什么](#能做什么)
 - [界面预览](#界面预览)
 - [为什么选择 YanTime](#为什么选择-yantime)
@@ -36,8 +46,8 @@ YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事
 
 ## 能做什么
 
-- **低延迟**：直接在本地完成规则与日期计算，本机预热混合短句基准约45.2 μs/条。
-- **面向未来的时间推定**：未指定年份或日期时，寻找下一次可触发时间；保留用户明确指定的年份。
+- **低延迟**：直接在本地完成规则与日期计算，本机预热混合短句基准约46.7 μs/条。
+- **面向未来的时间推定**：节日、节气和未限定的星期可寻找下一次提醒；普通月日默认使用基准年份，明确指定的年份不会被替换。
 - **节气与节日**：内置 1901—2100 年二十四节气日期，支持农历节日、母亲节、父亲节等。
 - **重复提醒**：支持日、周、月、年及间隔周期；每月31日、每年2月29日跳过不存在的日期。
 - **时间关系**：区分事件与提醒，支持提前量、前文日期继承及“改成十点”等纠正表达。
@@ -67,7 +77,7 @@ YanTime 将“明天下午三点开会，提前半小时提醒我”解析为事
 
 YanTime 直接执行规则匹配、历法转换和日期计算，没有模型权重加载、推理或网络往返。短句输入可以快速得到结构化结果，适合语音指令处理、闹钟设置和端侧提醒等交互场景。
 
-本机 Java 11 预热基准中，混合短句的整句解析约 **45.2 μs/条（0.045 ms）**，中文数字转换约 **0.23 μs/条**。[原始记录与测量方法](benchmarks/local-jvm-2026-12-26.txt)可直接复跑。
+本机 Java 11 预热基准中，混合短句的整句解析约 **46.7 μs/条（0.047 ms）**，中文数字转换约 **0.23 μs/条**。[原始记录与测量方法](benchmarks/local-jvm-v1.0.0.txt)可直接复跑。
 
 ### 部署轻：一个库，无需模型服务
 
@@ -95,7 +105,7 @@ Android 使用 AAR，Java 后台使用独立 JAR，两端共用解析核心。�
 | 维度 | YanTime | 通用大模型时间解析 |
 | --- | --- | --- |
 | 响应路径 | 本地规则匹配与日期计算，直接返回结果 | 需要模型推理；云端调用还包含网络往返与服务排队 |
-| 解析开销 | 本机预热短句基准约45.2 μs/条 | 随模型规模、输入输出长度、硬件与部署方式变化 |
+| 解析开销 | 本机预热短句基准约46.7 μs/条 | 随模型规模、输入输出长度、硬件与部署方式变化 |
 | 冷启动 | 无模型权重需要加载 | 本地部署需要加载模型，云端依赖服务就绪 |
 | 部署 | Android AAR / Java JAR，无推理运行时 | 本地权重与推理运行时，或远程 API 服务 |
 | 离线与隐私 | 完全离线，文本留在本机 | 本地模型可以离线；云端需要发送请求 |
@@ -136,9 +146,18 @@ flowchart TD
 | 每月31号上午九点提醒我 | 首次为2026-12-31 09:00；跳过没有31日的月份 |
 | 清明上午九点提醒我 | 2027-04-05 09:00 |
 | 今年清明上午九点提醒我 | 失败：`PAST_TIME`，不会擅自改成明年 |
-| 昨天开会，提前半小时提醒我 | 失败：`PAST_TIME`，不会把过去日期丢进主题后推定为今天 |
+| 昨天开会，提前半小时提醒我 | `PAST_TIME`，提前量以昨天的事件为基准 |
+| 12月25日下午三点开会，提前半小时提醒我 | `PAST_TIME`，月日指基准年份的 12 月 25 日 |
+| 圣诞节下午开会，提前半小时提醒我 | 2027-12-25 13:30，取下次圣诞节 |
+| 上周开会，今天下午三点提醒我 | 2026-12-26 15:00 |
+| 12月25日下午开会，现在就提醒我 | 2026-12-26 10:30（基准时刻） |
 | 明天九点提醒我整理昨天开会的纪要 | 2026-12-27 09:00；“昨天”保留为任务内容 |
 | 明天九点，不对，改成十点提醒我 | 2026-12-27 10:00 |
+| 今天下午三点，啊不明天下午四点提醒我 | 2026-12-27 16:00，采用改口后的时间 |
+| 今天下午三点或者明天下午四点提醒我 | 2026-12-27 16:00，采用后说出的时间 |
+| 明天九点提醒我买牛奶、鸡蛋，顺便取快递 | 2026-12-27 09:00，事项为「买牛奶、鸡蛋，顺便取快递」 |
+
+「昨日」「昨天」「前天」「上周」「上月」「去年」可以描述过去的事件。句子另给出有效的提醒时间时，以提醒时间为准，例如「今天下午三点」「明天九点」「现在就提醒我」。只有过去的事件和相对于该事件的提前量时，返回 `PAST_TIME`。一次性提醒里的普通月日默认指基准年份；节气、节日和年度重复可以查找下次出现的日期。没有写年份的 2 月 29 日在平年仍可找到下一个有效闰日。
 
 ## 快速开始
 
@@ -151,13 +170,15 @@ cd YanTime
 
 ### Java 后台部署
 
-在仓库根目录运行以下命令。独立构建只需要 JDK 和 Gradle，已用 JDK 11 和 Gradle 6.8.3 验证。无需 Android SDK、Gson 或网络。
+解析核心在 `src/main/java`，只使用 Java 标准库。Android 的 Manifest、`AsrTextHandler` 和富文本适配都在 `src/android`。JVM 应用直接调用 `AlarmParser`。
+
+如果需要从源码构建，在仓库根目录运行以下命令。独立构建已用 JDK 8、JDK 11 和 Gradle 6.8.3 验证，只使用本地 Gradle 和 JDK。
 
 ```sh
 gradle -p jvm clean build --offline
 ```
 
-将 `jvm/build/libs/YanTime.jar` 复制到后台项目的 `libs/`，在应用的 `build.gradle` 中添加本地依赖。仓库尚未发布到 Maven Central。
+将下载的 `YanTime.jar` 或源码构建出的 `jvm/build/libs/YanTime.jar` 复制到后台项目的 `libs/`，在应用的 `build.gradle` 中添加本地依赖。仓库尚未发布到 Maven Central。
 
 ```groovy
 dependencies {
@@ -213,7 +234,7 @@ gradle :assembleRelease :demo:assembleDebug
 
 ### 在 Android 应用中接入
 
-将构建出的 AAR 复制到应用模块的 `libs/`，在该模块的 Groovy `build.gradle` 中添加依赖，并配置 `google()`、`mavenCentral()` 仓库：
+将下载或构建出的 AAR 复制到应用模块的 `libs/`，在该模块的 Groovy `build.gradle` 中添加依赖，并配置 `google()`、`mavenCentral()` 仓库：
 
 ```groovy
 dependencies {
@@ -240,6 +261,7 @@ AlarmParseResult result = AlarmParser.parseDetailed(
 if (result.isSuccess()) {
     String reminderTime = result.getNextTriggerTime();
     String eventTime = result.getEventTime();
+    String subject = result.getTask().getSubjectText();
     // 由业务层创建系统闹钟、通知或日程。
 } else {
     AlarmParseResult.ErrorCode code = result.getErrorCode();
@@ -272,7 +294,7 @@ if (task != null) {
 | 字段 / 方法 | 含义 |
 | --- | --- |
 | `isSuccess()` | 本次是否得到有效提醒 |
-| `getTask()` | 完整 `ScheduleTaskBean`；失败时为 `null` |
+| `getTask()` | 完整 `ScheduleTaskBean`，用 `getSubjectText()` 获取事项原文；失败时为 `null` |
 | `getNextTriggerTime()` | 此次求得的提醒时间，格式为 `yyyy-MM-dd HH:mm`；失败时为 `null` |
 | `getEventTime()` | 事件时间快照；没有单独事件时间时可能为 `null` |
 | `getErrorCode()` / `getMessage()` | 类型化错误与说明；成功时错误码为 `NONE` |
@@ -289,6 +311,7 @@ if (task != null) {
 | `INVALID_DATE` / `INVALID_TIME` | 日期或钟点非法，提示修改输入 |
 | `INVALID_NUMBER` / `AMBIGUOUS_NUMBER` | 数字无效或有歧义，请使用完整表达 |
 | `PAST_TIME` | 明确指定的提醒已过，询问是否更改日期 |
+| `REMINDER_NOT_REQUESTED` | 识别到「别提醒」「不用提醒」或取消指令，跳过创建闹钟 |
 | `CALENDAR_OUT_OF_RANGE` | 超出历法数据范围，提示可支持的范围 |
 | `INVALID_REPEAT` / `NO_FUTURE_OCCURRENCE` | 重复规则无效或在该周期起点下没有有效未来时间 |
 | `MULTIPLE_REMINDERS` | 多个独立提醒，请拆成多次解析 |
@@ -401,14 +424,14 @@ bash scripts/test-jvm.sh
 
 ## 性能与验收口径
 
-### 本机实测：预热短句解析约45 μs/条
+### 本机实测：预热短句解析约47 μs/条
 
-以下结果由当前代码运行 `bash scripts/benchmark-jvm.sh` 得到：[原始记录](benchmarks/local-jvm-2026-12-26.txt)。
+以下结果在 v1.0.0 发布代码上运行 `bash scripts/benchmark-jvm.sh` 得到：[原始记录](benchmarks/local-jvm-v1.0.0.txt)。
 
 | 测量项 | 每样例耗时（9轮结果中位数） |
 | --- | ---: |
 | 中文数字转换 | 0.23 μs |
-| 整句闹钟解析 | 45.2 μs（0.045 ms） |
+| 整句闹钟解析 | 46.7 μs（0.047 ms） |
 
 环境为 Java 11.0.28、macOS、256 MB堆。每组6个样例，4轮预热、9轮测量，每轮运行80遍；先将每轮总耗时平均到单样例，再取9轮中位数。语料包括普通时间、节气、每月31日、间隔周期、提前提醒与纠正表达。
 
@@ -418,7 +441,7 @@ bash scripts/test-jvm.sh
 
 ### 回归覆盖
 
-核心回归脚本通过38,718项检查，覆盖历法日期、未来推定、无效日期、重复周期、分句关系、纠正、中文数字和过去事件等场景。Demo JVM 测试含9个测试方法，并验收12个内置样例。历法和边界条件包含程序化检查；真机 UI 烟雾测试与触摸验收另行进行。
+v1.0.0 的 JVM JAR 在 Java 8 上通过 39,174 项回归检查，覆盖日期、重复周期、改口、事项保留和过去事件。Android 库与 Demo 单元测试通过，Demo 同时验收了 16 个内置样例。历法和边界条件包含程序化检查；真机 UI 烟雾测试与触摸验收另行进行。
 
 ## 项目结构
 
@@ -430,7 +453,7 @@ YanTime/
 │   ├── model/                    任务、重复与提前提醒规则
 │   ├── filters/                  拦截器与扩展点
 │   └── utils/                    日期、历法、数字与结果计算
-├── src/android/java/             Android 兼容入口与富文本渲染
+├── src/android/                  Android Manifest、兼容入口与富文本渲染
 ├── jvm/                          独立 Java JAR 构建
 ├── src/test/                     核心回归与 Gradle 测试适配
 ├── src/benchmark/                本地 JVM 基准

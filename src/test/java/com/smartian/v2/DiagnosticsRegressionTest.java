@@ -9,11 +9,14 @@ import static com.smartian.v2.ParserRegressionTest.*;
 public final class DiagnosticsRegressionTest {
     private static final String NOW = "2026-12-03 10:30";
     private static void failure(ErrorCode code, String source) throws Exception {
-        AlarmParseResult result = AlarmParser.parseDetailed(source, at(NOW));
+        failure(code, source, NOW);
+    }
+    private static void failure(ErrorCode code, String source, String reference) throws Exception {
+        AlarmParseResult result = AlarmParser.parseDetailed(source, at(reference));
         equal(code, result.getErrorCode());
         equal(false, result.isSuccess()); equal(null, result.getTask()); equal(null, result.getNextTriggerTime());
         equal(Collections.emptyList(), result.getAssumptions());
-        equal(null, AlarmParser.parse(source, at(NOW)));
+        equal(null, AlarmParser.parse(source, at(reference)));
     }
     private static void facts(String source, Assumption... expected) throws Exception {
         AlarmParseResult result = AlarmParser.parseDetailed(source, at(NOW));
@@ -39,6 +42,79 @@ public final class DiagnosticsRegressionTest {
             failure(ErrorCode.PAST_TIME, past + "下午三点开会，提前半小时提醒我");
             failure(ErrorCode.PAST_TIME, past + "下午三点提醒我开会");
         }
+        for (String past : new String[] {"昨天", "昨日"}) {
+            failure(ErrorCode.PAST_TIME, past + "下午开会，提前半小时提醒我的");
+            failure(ErrorCode.PAST_TIME, past + "下午开会提前半小时提醒我的");
+            AlarmParseResult today = AlarmParser.parseDetailed(past + "下午开会，今天提前半小时提醒我的", at(NOW));
+            equal("2026-12-03 13:30", today.getNextTriggerTime());
+            equal("开会", today.getTask().getSubjectText());
+            AlarmParseResult tomorrow = AlarmParser.parseDetailed(past + "下午开会，明天提前半小时提醒我的", at(NOW));
+            equal("2026-12-04 13:30", tomorrow.getNextTriggerTime());
+            equal("开会", tomorrow.getTask().getSubjectText());
+            equal(ErrorCode.PAST_TIME, AlarmParser.parseDetailed(past + "下午开会，今天提前半小时提醒我的",
+                    at("2026-12-03 13:45")).getErrorCode());
+        }
+        String december27 = "2026-12-27 10:30";
+        failure(ErrorCode.PAST_TIME, "昨天周六下午开会，提前半小时提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "昨日星期六下午开会提前半小时提醒我", december27);
+        alarm("2027-01-02 13:30", "周六下午开会，提前半小时提醒我", december27);
+        alarm("2026-12-28 09:00", "昨天周六下午开会，明天上午九点提醒我", december27);
+        for (String past : new String[] {"上周", "上周一", "上月", "上月25日", "去年", "去年12月26日",
+                "12月26日", "十二月二十六日", "2026年12月26日"}) {
+            failure(ErrorCode.PAST_TIME, past + "下午开会，提前半小时提醒我", december27);
+            failure(ErrorCode.PAST_TIME, past + "下午开会提前半小时提醒我整理明天的材料", december27);
+            failure(ErrorCode.PAST_TIME, past + "下午三点提醒我开会", december27);
+            alarm("2026-12-27 15:00", past + "下午三点开会，今天下午三点提醒我", december27);
+            alarm("2026-12-28 09:00", past + "下午三点开会，明天上午九点提醒我", december27);
+            alarm("2026-12-27 10:30", past + "下午开会，马上提醒我", december27);
+            alarm("2026-12-27 11:00", past + "下午开会，半小时后提醒我", december27);
+        }
+        failure(ErrorCode.PAST_TIME, "去年春节提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "上周一开会，下午三点提醒我整理明天的行程", december27);
+        failure(ErrorCode.PAST_TIME, "去年开会，提醒我今天的待办", december27);
+        alarm("2026-12-28 09:00", "明天九点提醒我整理上周开会的纪要", december27);
+        alarm("2026-12-27 15:00", "12月26日下午开会，27日下午三点提醒我", december27);
+        alarm("2026-12-28 14:30", "12月26日下午三点开会，明天提前半小时提醒我", december27);
+        alarm("2026-12-27 10:30", "12月26日下午三点开会现在就提醒我", december27);
+        alarm("2026-12-28 13:30", "昨天下午开会，今天或者明天提前半小时提醒我的", december27);
+        failure(ErrorCode.PAST_TIME, "明天下午四点，啊不今天上午九点提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "明天下午四点或者今天上午九点提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "明天下午四点或是昨天下午三点提醒我", december27);
+        failure(ErrorCode.MISSING_CORRECTION, "明天下午四点，啊不", december27);
+        alarm("2027-12-26 14:30", "每年12月26日下午三点开会，提前半小时提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "12月25日下午开会，提前半小时提醒我", december27);
+        failure(ErrorCode.PAST_TIME, "今年圣诞节下午开会，提前半小时提醒我", december27);
+        alarm("2027-12-25 13:30", "圣诞节下午开会，提前半小时提醒我", december27);
+        alarm("2026-12-25 13:30", "圣诞节下午开会，提前半小时提醒我", "2026-12-24 10:30");
+        alarm("2026-12-25 14:30", "圣诞节下午三点开会，提前半小时提醒我", "2026-12-25 14:30");
+        alarm("2027-12-25 14:30", "圣诞节下午三点开会，提前半小时提醒我", "2026-12-25 14:31");
+        for (String negative : new String[] {"今天下午三点别提醒我", "明天上午九点不用提醒我",
+                "取消明天上午九点的提醒", "取消明天上午九点的闹钟", "前天开会，明天下午不提醒我"}) {
+            failure(ErrorCode.REMINDER_NOT_REQUESTED, negative, december27);
+        }
+        alarm("2026-12-28 09:00", "今天不用提醒，明天九点提醒我", december27);
+        alarm("2026-12-28 09:00", "明天九点提醒我别忘了带伞", december27);
+        alarm("2026-12-28 09:00", "明天九点提醒我取消闹钟", december27);
+        for (String topic : new String[] {"整理圣诞节开会的纪要", "整理12月26日开会的纪要",
+                "整理2026-12-26开会的纪要", "整理明天下午三点开会的纪要"}) {
+            AlarmParseResult reminder = AlarmParser.parseDetailed("明天九点提醒我" + topic, at(december27));
+            equal("2026-12-28 09:00", reminder.getNextTriggerTime());
+            equal(topic, reminder.getTask().getSubjectText());
+        }
+        alarm("2026-12-27 10:30", "每天提醒我喝水", december27);
+        alarm("2026-12-28 09:00", "每周一上午九点提醒我整理下周的日程", december27);
+        for (String date : new String[] {"12 月 26 日", "12/26", "2026-12-26", "2026/12/26", "2026年 12 月 26 日"}) {
+            failure(ErrorCode.PAST_TIME, date + " 15:00开会，提前半小时提醒我", december27);
+        }
+        alarm("2026-12-26 14:30", "2026-12-26 15:00开会，提前半小时提醒我", "2026-12-26 10:30");
+        failure(ErrorCode.INVALID_DATE, "2027-02-29 09:00提醒我", december27);
+        alarm("2026-12-27 11:00", "昨天下午开会提醒我今天上午十一点", december27);
+        alarm("2026-12-28 11:00", "12月26日下午开会提醒我明天上午十一点", december27);
+        failure(ErrorCode.PAST_TIME, "昨天下午开会提醒我今天上午九点", december27);
+        alarm("2027-01-04 15:00", "下周一下午三点提醒我", "2026-12-28 10:30");
+        alarm("2027-01-04 09:00", "昨天下午开会，下周一上午九点提醒我", "2026-12-28 10:30");
+        alarm("2027-01-11 15:00", "下下周一下午三点提醒我", "2026-12-28 10:30");
+        failure(ErrorCode.PAST_TIME, "本周一上午九点提醒我", "2026-12-30 10:30");
         failure(ErrorCode.CALENDAR_OUT_OF_RANGE, "2101年清明上午九点提醒我");
         failure(ErrorCode.INVALID_REPEAT, "每0天上午九点提醒我");
         failure(ErrorCode.NO_FUTURE_OCCURRENCE, "每四年2月29日上午九点提醒我");

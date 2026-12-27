@@ -207,6 +207,12 @@ public class DateTimeHelper  implements TextPattern {
         }
         return ParserTime.format("yyyy-MM-dd").format(calendar.getTimeInMillis());
     }
+    public static String makeWeekToDate(String weekDay, int weeksFromCurrent) {
+        Calendar calendar = ParserTime.now();
+        int weekday = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+        calendar.add(Calendar.DAY_OF_MONTH, 7 * weeksFromCurrent + Integer.parseInt(weekDay) - weekday);
+        return ParserTime.format("yyyy-MM-dd").format(calendar.getTime());
+    }
     public static String timeNumberToNumber(String time) {
         if(TextSupport.isEmpty(time)) return WORD_EMPTY;
         String timeText = replaceChineseNumberToArbirc(time);

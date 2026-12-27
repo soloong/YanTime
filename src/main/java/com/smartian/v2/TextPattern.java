@@ -59,6 +59,12 @@ public interface TextPattern {
 
     Pattern REG_EXP_TODAY = Pattern.compile("今(日|晚|天|早)");
     Pattern REG_EXP_PAST_DAY = Pattern.compile("大前[天日]|前[天日]|昨[天日晚早夜]");
+    String PAST_DATE_NUMBER = "[零〇一二两三四五六七八九十0-9]+";
+    Pattern REG_EXP_PAST_REFERENCE = Pattern.compile("(?:" + REG_EXP_PAST_DAY.pattern() + ")"
+            + "(?:\\s*(?:是\\s*)?(?:周|星期|礼拜)[一二三四五六日天末1-7])?"
+            + "|上(?:个|一|一个)?(?:周|星期|礼拜)(?:的?(?:(?:周|星期|礼拜)?[一二三四五六日天末1-7]))?"
+            + "|上(?:个|一|一个)?月(?:的?" + PAST_DATE_NUMBER + "[日号])?"
+            + "|(?:去年|前年|上一年)(?:的?" + PAST_DATE_NUMBER + "月(?:" + PAST_DATE_NUMBER + "[日号]?)?)?");
     Pattern REG_EXP_TOMORROW = Pattern.compile("明(日|晚|天|早)");
     Pattern REG_EXP_TOMORROW_TOMORROW = Pattern.compile("后(日|晚|天|早)");
 
@@ -67,6 +73,8 @@ public interface TextPattern {
     Pattern REG_EXP_DATE_LEVEL_3 = Pattern.compile("(\\w{1,4}年)?\\d{1,2}月\\d{1,2}(日|号)?");
 
     Pattern REG_EXP_WEEK_DATE = Pattern.compile("(周|礼拜|星期){1}(天|末|日|六|五|四|三|二|一|\\d){1}");
+    Pattern REG_EXP_QUALIFIED_WEEK_DATE = Pattern.compile(
+            "(?:(下下(?:个|一个|一)?|下(?:个|一个|一)?|本|这(?:个|一)?)\\s*)?" + REG_EXP_WEEK_DATE.pattern());
 
     Pattern REG_EXP_EVERY_EXECLUDE = Pattern.compile("(两|俩|仨|\\d)+(两|俩|仨)");
 

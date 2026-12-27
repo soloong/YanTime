@@ -22,7 +22,8 @@ public final class AlarmParseResult implements Serializable {
         MISSING_DATE_CONTEXT("省略的日期缺少可继承的月份"),
         MISSING_CORRECTION("纠正表达缺少替换时间"),
         UNSUPPORTED_OFFSET("提前量不受支持或超出分钟精度及366天范围"),
-        UNSUPPORTED_EXPRESSION("暂不支持该时间表达");
+        UNSUPPORTED_EXPRESSION("暂不支持该时间表达"),
+        REMINDER_NOT_REQUESTED("句子明确要求不创建提醒");
         private final String message;
         ErrorCode(String message) { this.message = message; }
         public String getMessage() { return message; }

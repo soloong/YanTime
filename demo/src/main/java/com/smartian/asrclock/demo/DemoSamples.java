@@ -36,6 +36,10 @@ public final class DemoSamples {
             ok("口语数字", "一百二分钟后提醒我喝水", "2026-12-03 10:30", "2026-12-03 12:30"),
             error("日期错误", "2027年2月29日上午九点提醒我", "2026-12-03 10:30", AlarmParseResult.ErrorCode.INVALID_DATE),
             error("时间已过", "今年清明上午九点提醒我", "2026-12-03 10:30", AlarmParseResult.ErrorCode.PAST_TIME),
+            error("昨日已过", "昨天下午开会，提前半小时提醒我的", "2026-12-26 11:42", AlarmParseResult.ErrorCode.PAST_TIME),
+            ok("指定明天提醒", "昨天下午开会，明天提前半小时提醒我的", "2026-12-26 11:42", "2026-12-27 13:30"),
+            error("月日已过", "12月26日下午开会，提前半小时提醒我", "2026-12-27 11:42", AlarmParseResult.ErrorCode.PAST_TIME),
+            ok("现在提醒", "12月26日下午开会，现在就提醒我", "2026-12-27 11:42", "2026-12-27 11:42"),
             error("多个提醒", "明天九点提醒我开会，后天十点提醒我跑步", "2026-12-03 10:30", AlarmParseResult.ErrorCode.MULTIPLE_REMINDERS)
     ));
 }
